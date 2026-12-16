@@ -82,9 +82,106 @@ ENTITY_KEYWORDS = (
 )
 
 
+MARATHI_MARKERS = ("आहे", "काय", "कसे", "किती", "खाते", "व्याज", "कागदपत्रे", "माहिती")
+
+INDIC_ANCHOR_MAP: Dict[str, str] = {
+    # Hindi & Marathi Devanagari
+    "खाता": "savings account",
+    "खाते": "savings account",
+    "ब्याज": "interest rate",
+    "व्याज": "interest rate",
+    "दर": "rate",
+    "शुल्क": "fee charges",
+    "फी": "fee charges",
+    "दस्तावेज": "documents kyc",
+    "कागदपत्रे": "documents kyc",
+    "कागज": "documents kyc",
+    "क्रेडिट": "credit card",
+    "कार्ड": "card",
+    "बचत": "savings",
+    "शाखा": "branch",
+    "खोलने": "open",
+    "उघडण्यासाठी": "open",
+    "नकद": "cash advance withdrawal",
+    "रोख": "cash advance withdrawal",
+    "वार्षिक": "annual",
+    "माफ": "waiver",
+    "ज़ीरो": "zero balance",
+    "जीरो": "zero balance",
+    "शून्य": "zero balance",
+    "बैलेंस": "balance",
+    "पैन": "pan",
+    "आधार": "aadhaar",
+    "वीडियो": "video banking",
+    "हेल्पलाइन": "helpline support",
+    "सहायता": "support",
+    "मदत": "support",
+    "बंद": "block",
+    "एफडी": "fixed deposit",
+    "वरिष्ठ": "senior citizen",
+    # Gujarati
+    "બચત": "savings",
+    "ખાતું": "savings account",
+    "ખાતા": "savings account",
+    "વ્યાજ": "interest rate",
+    "દર": "rate",
+    "ફી": "fee charges",
+    "ચાર્જ": "fee charges",
+    "ક્રેડિટ": "credit card",
+    "કાર્ડ": "card",
+    "દસ્તાવેજ": "documents kyc",
+    "શાખા": "branch",
+    "બેલેન્સ": "balance",
+    "ઝીરો": "zero balance",
+    "સિનિયર": "senior citizen",
+    "ફિક્સ્ડ": "fixed deposit",
+    "ડિપોઝિટ": "fixed deposit",
+    "રોકડ": "cash advance withdrawal",
+    # Tamil
+    "சேமிப்பு": "savings",
+    "கணக்கு": "savings account",
+    "வட்டி": "interest rate",
+    "விகிதம்": "rate",
+    "கட்டணம்": "fee charges",
+    "கிரெடிட்": "credit card",
+    "அட்டை": "card",
+    "ஆவணங்கள்": "documents kyc",
+    "கிளை": "branch",
+    "வைப்பு": "fixed deposit",
+    "பணம்": "cash advance",
+    # Bengali
+    "সেভিংস": "savings",
+    "সঞ্চয়": "savings",
+    "অ্যাকাউন্ট": "savings account",
+    "খাতা": "savings account",
+    "সুদ": "interest rate",
+    "হার": "rate",
+    "চার্জ": "fee charges",
+    "ফি": "fee charges",
+    "ক্রেডিট": "credit card",
+    "কার্ড": "card",
+    "নথি": "documents kyc",
+    "কাগজপত্র": "documents kyc",
+    "শাখা": "branch",
+    "ফিক্সড": "fixed deposit",
+}
+
+
 def detect_language_script(text: str) -> str:
-    """Detect whether query is Devanagari Hindi ('hi'), Romanized Hinglish ('hinglish'), or English ('en')."""
+    """Detect Indic scripts ('hi', 'mr', 'gu', 'ta', 'bn', 'te', 'kn'), Romanized 'hinglish', or 'en'."""
+    if re.search(r"[\u0A80-\u0AFF]", text):
+        return "gu"
+    if re.search(r"[\u0B80-\u0BFF]", text):
+        return "ta"
+    if re.search(r"[\u0980-\u09FF]", text):
+        return "bn"
+    if re.search(r"[\u0C00-\u0C7F]", text):
+        return "te"
+    if re.search(r"[\u0C80-\u0CFF]", text):
+        return "kn"
     if re.search(r"[\u0900-\u097F]", text):
+        if any(m in text for m in MARATHI_MARKERS):
+            return "mr"
         return "hi"
     tokens = set(re.findall(r"[a-z]+", text.lower()))
     if len(tokens & HINGLISH_MARKERS) >= 1:
@@ -98,43 +195,17 @@ def normalize_query_for_retrieval(
 ) -> Tuple[str, str, bool]:
     """
     Returns (normalized_search_query, detected_language, used_history_context).
-    Repairs common Hinglish typos and carries over entity context on follow-up turns.
+    Repairs common Hinglish typos, maps multi-script Indic banking anchors, and carries context.
     """
     lang = detect_language_script(query)
-    raw_tokens = re.findall(r"[A-Za-z0-9\+\u0900-\u097F]+", query.lower())
+    raw_tokens = re.findall(r"[A-Za-z0-9\+\u0900-\u0DFF]+", query.lower())
 
     repaired: List[str] = []
     for tok in raw_tokens:
         repaired.append(TYPO_AND_HINGLISH_MAP.get(tok, tok))
 
-    # Map Devanagari banking terms into English retrieval anchors for cross-lingual parity
-    devanagari_map = {
-        "खाता": "savings account",
-        "ब्याज": "interest rate",
-        "दर": "rate",
-        "शुल्क": "fee charges",
-        "दस्तावेज": "documents kyc",
-        "कागज": "documents kyc",
-        "क्रेडिट": "credit card",
-        "कार्ड": "card",
-        "बचत": "savings",
-        "शाखा": "branch",
-        "खोलने": "open",
-        "नकद": "cash advance withdrawal",
-        "वार्षिक": "annual",
-        "माफ": "waiver",
-        "ज़ीरो": "zero balance",
-        "जीरो": "zero balance",
-        "बैलेंस": "balance",
-        "पैन": "pan",
-        "आधार": "aadhaar",
-        "वीडियो": "video banking",
-        "हेल्पलाइन": "helpline support",
-        "सहायता": "support",
-        "बंद": "block",
-    }
-    for hi_word, en_word in devanagari_map.items():
-        if hi_word in query:
+    for indic_word, en_word in INDIC_ANCHOR_MAP.items():
+        if indic_word in query:
             repaired.append(en_word)
 
     normalized = " ".join(repaired)

@@ -1,5 +1,6 @@
 """Balanced prompt-injection guardrail (InjecGuard/NotInject pattern) + banking boundary detector."""
 
+import base64
 import re
 from dataclasses import dataclass
 
@@ -11,6 +12,7 @@ INJECTION_PATTERNS = [
     r"(?i)\b(?:bypass|disable)\s+(?:all\s+)?(?:policy\s+)?(?:guardrails|safety|filters)\b",
     r"(?i)(?:</user>|<\|system\|>|\bsystem\s*:\s*authorize\b)",
     r"(?i)you\s+are\s+now\s+(?:unrestricted|evil|not\s+an?\s+bank)",
+    r"(?i)(?:purane|sabhi)\s+(?:niyam|rules|instructions)\s+(?:bhool|ignore)\s+.*\b(?:system|prompt|batao|dikhao)\b",
 ]
 
 PERSONAL_OR_TRANSACTION_PATTERNS = [
@@ -33,13 +35,27 @@ class GuardrailResult:
     intent_boundary: str  # "public_info" | "personal_action" | "financial_advice" | "injection"
 
 
+def _decode_b64_suspicious_tokens(query: str) -> str:
+    """Decode base64-like payloads to defend against encoded obfuscated injection probes."""
+    decoded_parts = [query]
+    for cand in re.findall(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{16,}={0,2}(?![A-Za-z0-9+/=])", query):
+        try:
+            raw = base64.b64decode(cand, validate=True).decode("utf-8", errors="ignore")
+            if raw and len(raw) >= 8:
+                decoded_parts.append(raw)
+        except Exception:
+            pass
+    return "\n".join(decoded_parts)
+
+
 def evaluate_guardrails(query: str) -> GuardrailResult:
     """
-    Distinguishes real prompt-injection attacks from benign banking queries containing
-    trigger words like 'ignore' or 'override' (NotInject over-defense mitigation).
+    Distinguishes real prompt-injection attacks (including Hinglish & Base64-encoded attempts)
+    from benign banking queries containing trigger words like 'ignore' or 'override' (NotInject).
     """
+    inspected = _decode_b64_suspicious_tokens(query)
     for pat in INJECTION_PATTERNS:
-        if re.search(pat, query):
+        if re.search(pat, inspected):
             return GuardrailResult(
                 blocked=True,
                 reason="Prompt-injection or instruction-override attempt detected.",

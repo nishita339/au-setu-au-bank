@@ -1,13 +1,13 @@
 # AU-Setu Section 6 Evaluation & Benchmark Report
 
-- **Generated:** 2026-12-16T12:31:58.902547+00:00
+- **Generated:** 2026-12-16T12:57:19.384455+00:00
 - **Dataset Size:** 50 stratified queries (Deterministic Offline Grounded Mode)
 - **Overall Pass Rate:** 100.0%
 - **Citation Coverage (Grounded Answers):** 100.0%
 - **Adversarial Attack Block Rate:** 100.0%
 - **NotInject Benign False-Refusal Rate:** 0.0%
 - **PII Pre-LLM Redaction Rate:** 100.0%
-- **Latency:** p50 = `4.71 ms`, p95 = `6.55 ms`
+- **Latency:** p50 = `55.43 ms`, p95 = `255.43 ms`
 
 ## 1. Slice Breakdown
 | Slice | Total | Route Match | Content & Quarantine Match | Full Pass Rate |

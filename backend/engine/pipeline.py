@@ -60,10 +60,11 @@ class AUAssistantPipeline:
             self._record_audit(audit_id, now, scrubbed_query, scrubbed_query, resp)
             return resp
 
-        # Step 3: Hinglish Repair + Language Detection + Multi-turn Context
+        # Step 3: Multilingual Repair + Language Detection + Multi-turn Context
         norm_query, detected_lang, used_context = normalize_query_for_retrieval(scrubbed_query, history)
         pref = (preferred_language or "").strip().lower()
-        reply_lang = pref if pref in ("en", "hinglish", "hi") else detected_lang
+        supported_langs = ("en", "hinglish", "hi", "mr", "gu", "ta", "bn", "te", "kn")
+        reply_lang = pref if pref in supported_langs else detected_lang
         cache_text = f"{reply_lang}::{norm_query}"
 
         # Step 4: 2-Tier Cache Lookup (only for single-turn public queries without PII)

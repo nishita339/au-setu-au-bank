@@ -109,6 +109,10 @@
                 <option value="en">English</option>
                 <option value="hinglish">Hinglish</option>
                 <option value="hi">हिंदी</option>
+                <option value="mr">मराठी</option>
+                <option value="gu">ગુજરાતી</option>
+                <option value="ta">தமிழ்</option>
+                <option value="bn">বাংলা</option>
               </select>
               <button class="icon-btn" id="resetBtn" title="New Conversation" aria-label="Reset Chat">↺</button>
               <button class="icon-btn" id="closeBtn" title="Close" aria-label="Close Assistant">✕</button>
@@ -252,7 +256,8 @@
       const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (Rec) {
         const rec = new Rec();
-        rec.lang = this.selectedLang === "hi" ? "hi-IN" : "en-IN";
+        const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
+        rec.lang = bcp[this.selectedLang] || "en-IN";
         micBtn.classList.add("recording");
         micBtn.textContent = "Listening";
         rec.onresult = (ev) => {
@@ -451,7 +456,9 @@
         const meta = document.createElement("div");
         meta.className = "meta";
         const badge = document.createElement("span");
-        const langLabel = data.language === "hi" ? "हिंदी" : (data.language === "hinglish" ? "Hinglish" : "English");
+        const langNames = { hi: "हिंदी", mr: "मराठी", gu: "ગુજરાતી", ta: "தமிழ்", bn: "বাংলা", hinglish: "Hinglish", en: "English" };
+        const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
+        const langLabel = langNames[data.language] || "English";
         badge.textContent = `✓ Verified • ${langLabel}${data.cache_hit && data.cache_hit !== "none" ? " • Instant" : ""}`;
         meta.appendChild(badge);
         if ("speechSynthesis" in window) {
@@ -463,7 +470,7 @@
             window.speechSynthesis.cancel();
             const cleanSpeech = (data.answer || "").replace(/[*_`>#]/g, "").replace(/\[\d+\]/g, "");
             const u = new SpeechSynthesisUtterance(cleanSpeech);
-            u.lang = data.language === "hi" ? "hi-IN" : "en-IN";
+            u.lang = bcp[data.language] || "en-IN";
             window.speechSynthesis.speak(u);
           });
           meta.appendChild(spk);
@@ -478,8 +485,9 @@
       if (speakOut && "speechSynthesis" in window && data.answer) {
         try {
           window.speechSynthesis.cancel();
+          const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
           const u = new SpeechSynthesisUtterance(data.answer.replace(/[*_`>#]/g, "").replace(/\[\d+\]/g, ""));
-          u.lang = data.language === "hi" ? "hi-IN" : "en-IN";
+          u.lang = bcp[data.language] || "en-IN";
           window.speechSynthesis.speak(u);
         } catch (e) {}
       }

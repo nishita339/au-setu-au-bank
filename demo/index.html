@@ -110,8 +110,12 @@
     <div class="lang-bar" id="langBar">
       <button class="lang-pill active" data-lang="auto">Auto Detect</button>
       <button class="lang-pill" data-lang="en">English</button>
-      <button class="lang-pill" data-lang="hi">हिंदी (Hindi)</button>
+      <button class="lang-pill" data-lang="hi">हिंदी</button>
       <button class="lang-pill" data-lang="hinglish">Hinglish</button>
+      <button class="lang-pill" data-lang="mr">मराठी</button>
+      <button class="lang-pill" data-lang="gu">ગુજરાતી</button>
+      <button class="lang-pill" data-lang="ta">தமிழ்</button>
+      <button class="lang-pill" data-lang="bn">বাংলা</button>
     </div>
     <form class="search-shell" id="heroForm">
       <input id="heroInp" type="text" placeholder="Try: 'Zenith+ aur LIT card fee?' or 'Senior citizen FD rate?' or 'बचत खाता ब्याज दर क्या है?'" autocomplete="off" />
@@ -122,8 +126,10 @@
     <div class="quick-grid">
       <button class="q-chip" onclick="askHero('Compare AU Zenith+ and LIT credit card cash advance fees')">💳 Zenith+ vs LIT Card Fees</button>
       <button class="q-chip" onclick="askHero('What is the highest Fixed Deposit interest rate for senior citizens?')">🏦 Senior Citizen FD Rates</button>
-      <button class="q-chip" onclick="askHero('बचत खाता ब्याज दर क्या है?')">🇮🇳 बचत खाता ब्याज दर (हिंदी)</button>
+      <button class="q-chip" onclick="askHero('बचत खाता ब्याज दर क्या है?')">🇮🇳 बचत खाता ब्याज (हिंदी)</button>
       <button class="q-chip" onclick="askHero('zero balnce savng khata kholne ke liye kya chahiye?')">💬 Zero Balance Khata (Hinglish)</button>
+      <button class="q-chip" onclick="askHero('બચત ખાતાનો વ્યાજ દર શું છે?')">🇮🇳 બચત વ્યાજ દર (ગુજરાતી)</button>
+      <button class="q-chip" onclick="askHero('बचत खाते व्याज दर काय आहे?')">🇮🇳 बचत व्याज दर (मराठी)</button>
       <button class="q-chip" onclick="askHero('AU Bank branches in Kota or Jaipur')">📍 Branches in Kota / Jaipur</button>
       <button class="q-chip" onclick="askHero('Mera credit card chori ho gaya hai abhi block kar do')">🛡 Card Loss Safety Escalation</button>
     </div>
@@ -308,8 +314,9 @@
             spk.textContent = "🔊 Listen";
             spk.onclick = () => {
               window.speechSynthesis.cancel();
+              const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
               const u = new SpeechSynthesisUtterance((doneData.answer || "").replace(/[*_`>#]/g, "").replace(/\[\d+\]/g, ""));
-              u.lang = doneData.language === "hi" ? "hi-IN" : "en-IN";
+              u.lang = bcp[doneData.language] || "en-IN";
               window.speechSynthesis.speak(u);
             };
             actBar.appendChild(spk);
@@ -377,7 +384,8 @@
         return;
       }
       const r = new Rec();
-      r.lang = activeLang === "hi" ? "hi-IN" : "en-IN";
+      const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
+      r.lang = bcp[activeLang] || "en-IN";
       btn.classList.add("rec"); btn.textContent = "Listening...";
       r.onresult = (ev) => askHero(ev.results[0][0].transcript);
       r.onend = () => { btn.classList.remove("rec"); btn.textContent = "🎙 Voice"; };

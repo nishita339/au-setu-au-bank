@@ -110,6 +110,17 @@ def _localize_value(val: str, language: str) -> str:
     return out
 
 
+REGIONAL_INTROS: Dict[str, str] = {
+    "hinglish": "AU Small Finance Bank ki verified website jankari ke mutabik:",
+    "hi": "AU स्मॉल फाइनेंस बैंक की आधिकारिक वेबसाइट जानकारी के अनुसार:",
+    "mr": "AU स्मॉल फायनान्स बँकेच्या अधिकृत वेबसाइटवरील माहितीनुसार:",
+    "gu": "AU સ્મોલ ફાઇનાન્સ બેંકની સત્તાવાર વેબસાઇટ માહિતી મુજબ:",
+    "ta": "AU ஸ்மால் ஃபைனான்ஸ் வங்கியின் அதிகாரப்பூர்வ இணையதள தகவலின்படி:",
+    "bn": "AU স্মল ফাইন্যান্স ব্যাংকের অফিসিয়াল ওয়েবসাইটের তথ্য অনুযায়ী:",
+    "en": "Here is the verified information from AU Small Finance Bank's official website:",
+}
+
+
 def _format_kv_item(pairs: List[Tuple[str, str]], cid: int, language: str, focus_cols: List[str]) -> str:
     subject_k, subject_v = pairs[0]
     details = pairs[1:]
@@ -121,14 +132,12 @@ def _format_kv_item(pairs: List[Tuple[str, str]], cid: int, language: str, focus
 
     rendered_parts: List[str] = []
     for k, v in details[:4]:
-        k_disp = HI_KEY_MAP.get(k, k) if language == "hi" else k
+        k_disp = HI_KEY_MAP.get(k, k) if language in ("hi", "mr") else k
         v_disp = _localize_value(v, language)
         rendered_parts.append(f"**{k_disp}:** {v_disp}")
 
     joined = " • ".join(rendered_parts) if rendered_parts else _localize_value(subject_v, language)
-    if language == "hi":
-        return f"- **{subject_v}:** {joined} [{cid}]"
-    if language == "hinglish":
+    if language in ("hi", "mr", "gu", "ta", "bn", "hinglish"):
         return f"- **{subject_v}:** {joined} [{cid}]"
     return f"- **{subject_v}** — {joined} [{cid}]"
 
@@ -290,13 +299,7 @@ def compose_conversational_answer(
         cid = url_to_cid[selected_contexts[0]["chunk"]["url"]]
         bullets = [f"- {_localize_value(fallback, language)} [{cid}]"]
 
-    if language == "hinglish":
-        intro = "AU Small Finance Bank ki verified website jankari ke mutabik:"
-    elif language == "hi":
-        intro = "AU स्मॉल फाइनेंस बैंक की आधिकारिक वेबसाइट जानकारी के अनुसार:"
-    else:
-        intro = "Here is the verified information from AU Small Finance Bank's official website:"
-
+    intro = REGIONAL_INTROS.get(language, REGIONAL_INTROS["en"])
     parts = [intro, ""] + bullets[:5]
 
     if footnotes:
