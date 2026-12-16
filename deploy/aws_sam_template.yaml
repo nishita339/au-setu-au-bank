@@ -1,0 +1,85 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  AU-Setu (Theme 1: AI-Powered Conversational Search Assistant for AU Bank).
+  Cost-optimized, serverless AWS architecture pinned strictly to Mumbai (ap-south-1)
+  per AUreka User Guide ($100 budget, zero idle EC2/OpenSearch Serverless/NAT Gateway cost).
+
+Parameters:
+  LlmProvider:
+    Type: String
+    Default: bedrock
+    AllowedValues: [offline, bedrock, openai, gemini, groq]
+  OwnerName:
+    Type: String
+    Default: NishitaSingh
+  ProjectTag:
+    Type: String
+    Default: AU-Setu-Theme1
+
+Globals:
+  Function:
+    Timeout: 15
+    MemorySize: 512
+    Runtime: python3.11
+    Tags:
+      Owner: !Ref OwnerName
+      Project: !Ref ProjectTag
+
+Resources:
+  AUSetuHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: ["GET", "POST", "OPTIONS"]
+        AllowHeaders: ["Content-Type"]
+      Tags:
+        Owner: !Ref OwnerName
+        Project: !Ref ProjectTag
+
+  AUSetuLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/au-setu-api
+      RetentionInDays: 7
+
+  AUSetuApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: au-setu-api
+      Handler: deploy.lambda_handler.lambda_handler
+      CodeUri: ../
+      Description: AU-Setu Serverless RAG API + Shadow DOM Widget & Admin Console
+      Environment:
+        Variables:
+          APP_ENV: production
+          DB_PATH: /tmp/au_setu.db
+          LLM_PROVIDER: !Ref LlmProvider
+          RATE_LIMIT_PER_MINUTE: "120"
+          # API keys must be stored in SSM Parameter Store (SecureString), never in code
+          # OPENAI_API_KEY: "{{resolve:ssm-secure:/au-setu/openai-api-key:1}}"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: "arn:aws:bedrock:ap-south-1::foundation-model/*"
+      Events:
+        AnyApiRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AUSetuHttpApi
+            Path: /{proxy+}
+            Method: ANY
+        RootRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref AUSetuHttpApi
+            Path: /
+            Method: GET
+
+Outputs:
+  ApiEndpoint:
+    Description: "AU-Setu Serverless HTTPS Endpoint (Mumbai ap-south-1)"
+    Value: !Sub "https://${AUSetuHttpApi}.execute-api.ap-south-1.amazonaws.com/"

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AU-Setu Admin Control &amp; Audit Console</title>
+  <style>
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f8fafc; color: #0f172a; }
+    header { background: #0f172a; color: #fff; padding: 16px 32px; border-bottom: 4px solid #e2501a; display: flex; justify-content: space-between; align-items: center; }
+    .wrap { max-width: 1120px; margin: 24px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 18px; }
+    .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .stat, .panel { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; }
+    .stat h4 { margin: 0 0 6px 0; font-size: 12px; color: #64748b; text-transform: uppercase; }
+    .stat .val { font-size: 22px; font-weight: 700; color: #521e63; }
+    button { background: #521e63; color: #fff; border: none; border-radius: 6px; padding: 9px 14px; font-weight: 600; cursor: pointer; margin-right: 8px; }
+    button.sec { background: #0f766e; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+    th { background: #1e293b; color: #fff; text-align: left; padding: 8px; }
+    td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+    .badge-q { background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px; }
+    .badge-a { background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>AU-Setu Admin Console</strong> — Crawl Hygiene, Conflict Queue, /old/ Quarantine &amp; Audit Trail</div>
+    <div>
+      <button onclick="triggerCrawl('seed')">Seed Refresh</button>
+      <button style="background:#e2501a;" onclick="triggerCrawl('live_sitemap', true)">Live Sitemap Crawl</button>
+      <button class="sec" onclick="rollback()">Rollback Config (v1)</button>
+    </div>
+  </header>
+  <div class="wrap">
+    <div class="row">
+      <div class="stat"><h4>Active Chunks</h4><div class="val" id="chunks">-</div></div>
+      <div class="stat"><h4>Quarantined (/old/) Docs</h4><div class="val" id="qdocs">-</div></div>
+      <div class="stat"><h4>Active Config &amp; Drivers</h4><div class="val" id="cfg" style="font-size:13px;">-</div></div>
+      <div class="stat"><h4>CSAT / Total Cost (INR)</h4><div class="val" id="cost">-</div></div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0;">Side-by-Side Policy Conflict Queue (Stale vs. Active 2026)</h3>
+      <table><thead><tr><th>Quarantined (/old/) Source</th><th>Legacy Date</th><th>Reason</th><th>Superseded By (Active Index)</th></tr></thead><tbody id="conflictTbl"></tbody></table>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0;">Indexed &amp; Quarantined Documents</h3>
+      <table><thead><tr><th>Doc ID</th><th>Title</th><th>Status</th><th>Effective Date</th><th>Reason / URL</th></tr></thead><tbody id="docsTbl"></tbody></table>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0;">Immutable Query-to-Citation Audit Log (RBI FREE-AI)</h3>
+      <table><thead><tr><th>Audit ID</th><th>Query</th><th>Lang</th><th>Route</th><th>Cache</th><th>Latency</th></tr></thead><tbody id="audTbl"></tbody></table>
+    </div>
+  </div>
+  <script>
+    async function load() {
+      const r = await fetch("/v1/admin/status");
+      const d = await r.json();
+      document.getElementById("chunks").textContent = d.active_chunk_count;
+      document.getElementById("qdocs").textContent = d.quarantined_docs.length;
+      const drv = d.drivers ? ` | Redis:${d.drivers.redis_cache} PG:${d.drivers.postgres_pgvector}` : "";
+      document.getElementById("cfg").textContent = `${d.config.version_id} (${d.config.index_version})${drv}`;
+      const fb = d.feedback_summary ? `${d.feedback_summary.csat_pct}% (${d.feedback_summary.total}) | ` : "";
+      document.getElementById("cost").textContent = `${fb}₹${d.total_estimated_cost_inr}`;
+      const conflicts = d.conflicts || [];
+      document.getElementById("conflictTbl").innerHTML = conflicts.length ? conflicts.map(c => `
+        <tr>
+          <td><strong>${c.quarantined_title}</strong><br><small style="color:#64748b;">${c.quarantined_url}</small></td>
+          <td><span class="badge-q">${c.quarantined_effective_date}</span></td>
+          <td>${c.reason}</td>
+          <td><span class="badge-a">${c.superseded_by_date || 'Active'}</span> <strong>${c.superseded_by_title}</strong><br><small style="color:#1d4ed8;">${c.superseded_by_url}</small></td>
+        </tr>`).join("") : `<tr><td colspan="4">No stale/conflicting documents detected.</td></tr>`;
+      document.getElementById("docsTbl").innerHTML = d.documents.map(doc => `
+        <tr>
+          <td>${doc.doc_id}</td>
+          <td>${doc.title}</td>
+          <td><span class="${doc.status === 'quarantined' ? 'badge-q' : 'badge-a'}">${doc.status}</span></td>
+          <td>${doc.effective_date || '-'}</td>
+          <td>${doc.quarantine_reason || doc.url}</td>
+        </tr>`).join("");
+      document.getElementById("audTbl").innerHTML = d.recent_audits.map(a => `
+        <tr>
+          <td>${a.audit_id}</td>
+          <td>${a.query}</td>
+          <td>${a.language}</td>
+          <td>${a.route}</td>
+          <td>${a.cache_hit}</td>
+          <td>${a.latency_ms} ms</td>
+        </tr>`).join("");
+    }
+    async function triggerCrawl(mode, fetchFlag = false) {
+      await fetch("/v1/admin/crawl", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({mode, fetch: fetchFlag, max_urls: 15}) });
+      load();
+    }
+    async function rollback() {
+      await fetch("/v1/admin/rollback", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({version_id: "v1"}) });
+      load();
+    }
+    load();
+  </script>
+</body>
+</html>

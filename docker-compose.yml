@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: au_setu_pgvector
+    environment:
+      POSTGRES_DB: au_setu
+      POSTGRES_USER: au_setu
+      POSTGRES_PASSWORD: au_setu_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init_pgvector.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U au_setu -d au_setu"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: au_setu_redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: au_setu_api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      AU_SETU_HOST: 0.0.0.0
+      AU_SETU_PORT: 8000
+      DB_PATH: /app/data/au_setu.db
+      DATABASE_URL: postgresql://au_setu:au_setu_dev_password@postgres:5432/au_setu
+      REDIS_URL: redis://redis:6379/0
+      LLM_PROVIDER: ${LLM_PROVIDER:-offline}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ENABLE_SCHEDULER: "true"
+      CRAWL_REFRESH_HOURS: "24"
+    ports:
+      - "8000:8000"
+    volumes:
+      - apidata:/app/data
+
+volumes:
+  pgdata:
+  apidata:

@@ -1,0 +1,10 @@
+{
+  "name": "@au-setu/widget",
+  "version": "1.0.0",
+  "description": "Shadow DOM embeddable conversational search assistant widget for AU Small Finance Bank",
+  "main": "au-setu-widget.js",
+  "module": "au-setu-widget.js",
+  "keywords": ["au-bank", "rag", "shadow-dom", "web-component", "conversational-search"],
+  "author": "Nishita Singh (RTU Kota)",
+  "license": "MIT"
+}

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AU-Setu — AU Small Finance Bank AI Search &amp; Discovery Assistant</title>
+  <style>
+    :root { --plum: #521e63; --plum-dark: #381146; --orange: #e2501a; --bg: #f5f6fa; --card: #ffffff; --text: #0f172a; --muted: #64748b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    nav {
+      background: linear-gradient(90deg, var(--plum-dark), var(--plum)); color: #fff;
+      padding: 14px 28px; border-bottom: 4px solid var(--orange);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo-pill { background: var(--orange); color: #fff; font-weight: 800; padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+    .nav-actions { display: flex; gap: 10px; align-items: center; }
+    .nav-btn {
+      background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.28);
+      padding: 7px 13px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn.primary { background: var(--orange); border-color: var(--orange); }
+    .hero {
+      max-width: 940px; margin: 26px auto 0 auto; padding: 0 18px; text-align: center;
+    }
+    .hero h1 { margin: 0 0 8px 0; font-size: clamp(22px, 3vw, 30px); color: var(--plum-dark); }
+    .hero p { margin: 0 0 18px 0; color: var(--muted); font-size: 14.5px; }
+    .lang-bar { display: inline-flex; background: #e2e8f0; border-radius: 999px; padding: 4px; gap: 4px; margin-bottom: 14px; }
+    .lang-pill {
+      border: none; background: transparent; padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; color: #334155;
+    }
+    .lang-pill.active { background: var(--plum); color: #fff; }
+    .search-shell {
+      background: #fff; border: 2px solid #cbd5e1; border-radius: 16px; padding: 8px 10px;
+      display: flex; align-items: center; gap: 8px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    }
+    .search-shell:focus-within { border-color: var(--plum); }
+    .search-shell input {
+      flex: 1; border: none; outline: none; font-size: 15px; padding: 8px 10px; background: transparent;
+    }
+    .btn-search {
+      background: var(--plum); color: #fff; border: none; border-radius: 10px; padding: 10px 18px;
+      font-weight: 700; font-size: 13.5px; cursor: pointer;
+    }
+    .btn-mic {
+      background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; cursor: pointer; font-size: 14px;
+    }
+    .btn-mic.rec { background: #dc2626; color: #fff; border-color: #991b1b; }
+    .quick-grid {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px;
+    }
+    .q-chip {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 6px 13px;
+      font-size: 12.5px; color: #1e293b; cursor: pointer; transition: all 0.15s;
+    }
+    .q-chip:hover { border-color: var(--orange); background: #fff7ed; color: #9a3412; }
+    .workspace {
+      max-width: 940px; margin: 22px auto 60px auto; padding: 0 18px;
+    }
+    .chat-box {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; padding: 20px;
+      min-height: 310px; max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+    .msg { padding: 13px 16px; border-radius: 14px; font-size: 14px; line-height: 1.55; max-width: 88%; }
+    .msg.user { align-self: flex-end; background: var(--plum); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.bot { align-self: flex-start; background: #f8fafc; border: 1px solid #e2e8f0; border-bottom-left-radius: 4px; }
+    .msg.bot ul { margin: 6px 0; padding-left: 18px; }
+    .msg.bot li { margin-bottom: 5px; }
+    .msg.bot blockquote { margin: 8px 0 0 0; padding: 8px 12px; background: #fff7ed; border-left: 3px solid var(--orange); border-radius: 5px; font-size: 12.5px; color: #7c2d12; }
+    .cites { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed #cbd5e1; }
+    .cite { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 12px; padding: 4px 9px; border-radius: 7px; text-decoration: none; font-weight: 500; }
+    .cite:hover { background: #dbeafe; }
+    .esc-card { margin-top: 10px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; color: #0f766e; }
+    .followups { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .f-chip { background: #f3e8ff; color: var(--plum-dark); border: 1px solid #d8b4fe; border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999;
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal { background: #fff; border-radius: 14px; max-width: 440px; width: 100%; padding: 22px; box-shadow: 0 24px 48px rgba(0,0,0,0.2); }
+    .modal h3 { margin-top: 0; color: var(--plum-dark); }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+    .field select, .field input { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="brand">
+      <div class="logo-pill">AU</div>
+      <div>
+        <div style="font-weight:700;font-size:17px;">AU-Setu • Multilingual Conversational Search</div>
+        <div style="font-size:11.5px;color:#f3e8ff;">Grounded strictly in au.bank.in • Zero Unverified Rates • Embeddable Shadow DOM Widget</div>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <button class="nav-btn" onclick="openProviderModal()">AI Engine: <span id="modeLabel">Checking...</span></button>
+      <a class="nav-btn primary" href="/admin">Admin &amp; Live Crawl Console</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <h1>Ask AU Bank Anything — English, हिंदी या Hinglish</h1>
+    <p>Instant answers with clickable source links from live AU Bank product, interest rate, KYC, and schedule pages.</p>
+    <div id="livePill" style="display:inline-block;margin-bottom:12px;font-size:12px;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;border-radius:999px;padding:4px 12px;font-weight:600;">Connecting to live AU Bank index...</div>
+    <br />
+    <div class="lang-bar" id="langBar">
+      <button class="lang-pill active" data-lang="auto">Auto Detect</button>
+      <button class="lang-pill" data-lang="en">English</button>
+      <button class="lang-pill" data-lang="hi">हिंदी (Hindi)</button>
+      <button class="lang-pill" data-lang="hinglish">Hinglish</button>
+    </div>
+    <form class="search-shell" id="heroForm">
+      <input id="heroInp" type="text" placeholder="Try: 'Zenith+ aur LIT card fee?' or 'Senior citizen FD rate?' or 'बचत खाता ब्याज दर क्या है?'" autocomplete="off" />
+      <button type="button" class="btn-mic" id="heroClear" title="New Conversation">↺ Clear</button>
+      <button type="button" class="btn-mic" id="heroMic" title="Voice Input">🎙 Voice</button>
+      <button type="submit" class="btn-search">Ask AU-Setu</button>
+    </form>
+    <div class="quick-grid">
+      <button class="q-chip" onclick="askHero('Compare AU Zenith+ and LIT credit card cash advance fees')">💳 Zenith+ vs LIT Card Fees</button>
+      <button class="q-chip" onclick="askHero('What is the highest Fixed Deposit interest rate for senior citizens?')">🏦 Senior Citizen FD Rates</button>
+      <button class="q-chip" onclick="askHero('बचत खाता ब्याज दर क्या है?')">🇮🇳 बचत खाता ब्याज दर (हिंदी)</button>
+      <button class="q-chip" onclick="askHero('zero balnce savng khata kholne ke liye kya chahiye?')">💬 Zero Balance Khata (Hinglish)</button>
+      <button class="q-chip" onclick="askHero('AU Bank branches in Kota or Jaipur')">📍 Branches in Kota / Jaipur</button>
+      <button class="q-chip" onclick="askHero('Mera credit card chori ho gaya hai abhi block kar do')">🛡 Card Loss Safety Escalation</button>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <div class="chat-box" id="chatBox">
+      <div class="msg bot">
+        <p><strong>Namaste! Welcome to AU Small Finance Bank's AI Search Assistant.</strong></p>
+        <p>Type or speak a question above (or click any topic pill). Every fee, interest slab, and policy is checked against verified <code>au.bank.in</code> sources with clickable citations. You can also test the floating <strong>AU-Setu Search</strong> widget at the bottom-right.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Optional Runtime LLM Key Modal (Memory-only for Hackathon Demo) -->
+  <div class="modal-bg" id="provModal">
+    <div class="modal">
+      <h3>Configure AI Synthesis Engine</h3>
+      <p style="font-size:12.5px;color:#475569;">By default, AU-Setu runs in zero-cost Verified Multilingual Composer mode. Optionally connect a free Gemini or Groq API key for full generative synthesis in any Indian language (kept in memory only).</p>
+      <div class="field">
+        <label>Provider</label>
+        <select id="provSel">
+          <option value="offline">Offline Verified Multilingual Composer (Rs. 0)</option>
+          <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+          <option value="groq">Groq Llama-3.3-70B + Whisper ASR</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>API Key (leave blank for Offline mode)</label>
+        <input id="provKey" type="password" placeholder="Paste key (optional, stored in memory only)" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="nav-btn" style="color:#0f172a;border-color:#cbd5e1;" onclick="closeProviderModal()">Cancel</button>
+        <button class="btn-search" onclick="saveProvider()">Apply Live</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let heroHistory = [];
+    let activeLang = "auto";
+    const chatBox = document.getElementById("chatBox");
+
+    document.querySelectorAll(".lang-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".lang-pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeLang = btn.getAttribute("data-lang");
+      });
+    });
+
+    function appendInline(el, text) {
+      const rx = /\*\*(.+?)\*\*/g;
+      let last = 0, m;
+      while ((m = rx.exec(text)) !== null) {
+        if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const b = document.createElement("strong");
+        b.textContent = m[1];
+        el.appendChild(b);
+        last = rx.lastIndex;
+      }
+      if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+    }
+
+    function renderMd(container, md) {
+      container.innerHTML = "";
+      let ul = null;
+      const flush = () => { if (ul) { container.appendChild(ul); ul = null; } };
+      for (const raw of (md || "").split("\n")) {
+        const line = raw.trim();
+        if (!line) { flush(); continue; }
+        if (line.startsWith("- ") || line.startsWith("• ")) {
+          if (!ul) ul = document.createElement("ul");
+          const li = document.createElement("li");
+          appendInline(li, line.slice(2));
+          ul.appendChild(li);
+        } else if (line.startsWith("> ")) {
+          flush();
+          const bq = document.createElement("blockquote");
+          appendInline(bq, line.slice(2));
+          container.appendChild(bq);
+        } else {
+          flush();
+          const p = document.createElement("p");
+          const clean = line.startsWith("_") && line.endsWith("_") ? line.slice(1, -1) : line;
+          appendInline(p, clean);
+          container.appendChild(p);
+        }
+      }
+      flush();
+    }
+
+    async function askHero(q) {
+      if (!q.trim()) return;
+      document.getElementById("heroInp").value = "";
+      const uDiv = document.createElement("div");
+      uDiv.className = "msg user";
+      uDiv.textContent = q;
+      chatBox.appendChild(uDiv);
+
+      const bDiv = document.createElement("div");
+      bDiv.className = "msg bot";
+      const st = document.createElement("div");
+      st.style.cssText = "font-size:12px;color:#64748b;font-style:italic;margin-bottom:4px;";
+      st.textContent = "Searching official AU Bank sources...";
+      const mdBody = document.createElement("div");
+      bDiv.appendChild(st);
+      bDiv.appendChild(mdBody);
+      chatBox.appendChild(bDiv);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      const langArg = activeLang === "auto" ? null : activeLang;
+      try {
+        const res = await fetch("/v1/chat/stream", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ query: q, history: heroHistory, language: langArg }),
+        });
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "", text = "", doneData = null;
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, {stream: true});
+          const frames = buf.split("\n\n");
+          buf = frames.pop() || "";
+          for (const frame of frames) {
+            let ev = "message", dl = "";
+            for (const l of frame.split("\n")) {
+              if (l.startsWith("event:")) ev = l.slice(6).trim();
+              else if (l.startsWith("data:")) dl += l.slice(5).trim();
+            }
+            if (!dl) continue;
+            const p = JSON.parse(dl);
+            if (ev === "status") st.textContent = p.label;
+            else if (ev === "token") { text += p.text || ""; renderMd(mdBody, text); chatBox.scrollTop = chatBox.scrollHeight; }
+            else if (ev === "done") doneData = p;
+          }
+        }
+        st.remove();
+        if (doneData) {
+          renderMd(mdBody, doneData.answer || text);
+          heroHistory.push({role: "user", content: q});
+          heroHistory.push({role: "assistant", content: doneData.answer || text});
+          if (doneData.citations && doneData.citations.length) {
+            const cRow = document.createElement("div");
+            cRow.className = "cites";
+            doneData.citations.forEach((c) => {
+              const a = document.createElement("a");
+              a.className = "cite";
+              a.href = c.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+              a.title = c.snippet || c.url;
+              a.textContent = `[${c.id}] ${c.title}${c.effective_date ? " (" + c.effective_date + ")" : ""}`;
+              cRow.appendChild(a);
+            });
+            bDiv.appendChild(cRow);
+          }
+          if (doneData.escalation_options && doneData.escalation_options.length && doneData.route !== "grounded_answer") {
+            const esc = document.createElement("div");
+            esc.className = "esc-card";
+            esc.textContent = "Official Channels: " + doneData.escalation_options.map((e) => `${e.label} (${e.detail})`).join(" • ");
+            bDiv.appendChild(esc);
+          }
+          // Action Bar: Copy, Helpful 👍, Report 👎, Listen
+          const actBar = document.createElement("div");
+          actBar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center;font-size:11.5px;color:#64748b;";
+          const copyBtn = document.createElement("button");
+          copyBtn.className = "f-chip"; copyBtn.style.background = "#f1f5f9"; copyBtn.style.borderColor = "#cbd5e1"; copyBtn.style.color = "#334155";
+          copyBtn.textContent = "Copy";
+          copyBtn.onclick = () => {
+            navigator.clipboard?.writeText(doneData.answer || text);
+            copyBtn.textContent = "Copied ✓";
+            setTimeout(() => { copyBtn.textContent = "Copy"; }, 1400);
+          };
+          actBar.appendChild(copyBtn);
+
+          if ("speechSynthesis" in window && doneData.answer) {
+            const spk = document.createElement("button");
+            spk.className = "f-chip"; spk.style.background = "#f1f5f9"; spk.style.borderColor = "#cbd5e1"; spk.style.color = "#334155";
+            spk.textContent = "🔊 Listen";
+            spk.onclick = () => {
+              window.speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance((doneData.answer || "").replace(/[*_`>#]/g, "").replace(/\[\d+\]/g, ""));
+              u.lang = doneData.language === "hi" ? "hi-IN" : "en-IN";
+              window.speechSynthesis.speak(u);
+            };
+            actBar.appendChild(spk);
+          }
+
+          if (doneData.audit_id) {
+            const upBtn = document.createElement("button");
+            const dnBtn = document.createElement("button");
+            upBtn.className = "f-chip"; upBtn.style.background = "#f0fdf4"; upBtn.style.borderColor = "#bbf7d0"; upBtn.style.color = "#166534";
+            dnBtn.className = "f-chip"; dnBtn.style.background = "#fef2f2"; dnBtn.style.borderColor = "#fecaca"; dnBtn.style.color = "#991b1b";
+            upBtn.textContent = "👍 Helpful";
+            dnBtn.textContent = "👎 Flag";
+            const sendFb = async (helpful) => {
+              await fetch("/v1/feedback", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({audit_id: doneData.audit_id, helpful}) });
+              upBtn.disabled = true; dnBtn.disabled = true;
+              upBtn.textContent = helpful ? "Thanks! ✓" : "👍 Helpful";
+              dnBtn.textContent = helpful ? "👎 Flag" : "Reported ✓";
+            };
+            upBtn.onclick = () => sendFb(true);
+            dnBtn.onclick = () => sendFb(false);
+            actBar.appendChild(upBtn);
+            actBar.appendChild(dnBtn);
+          }
+          bDiv.appendChild(actBar);
+
+          if (doneData.follow_ups && doneData.follow_ups.length) {
+            const fRow = document.createElement("div");
+            fRow.className = "followups";
+            doneData.follow_ups.forEach((fq) => {
+              const fb = document.createElement("button");
+              fb.className = "f-chip";
+              fb.textContent = fq;
+              fb.onclick = () => askHero(fq);
+              fRow.appendChild(fb);
+            });
+            bDiv.appendChild(fRow);
+          }
+        }
+      } catch (e) {
+        st.remove();
+        mdBody.textContent = "Unable to connect to AU-Setu server.";
+      }
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    document.getElementById("heroForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      askHero(document.getElementById("heroInp").value);
+    });
+
+    document.getElementById("heroClear").addEventListener("click", () => {
+      heroHistory = [];
+      chatBox.innerHTML = `<div class="msg bot"><p><strong>Fresh conversation started!</strong> Ask anything about AU Bank products, rates, KYC, or support in English, हिंदी, or Hinglish.</p></div>`;
+    });
+
+    document.getElementById("heroMic").addEventListener("click", () => {
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById("heroMic");
+      if (!Rec) {
+        const note = document.createElement("div");
+        note.className = "msg bot";
+        note.innerHTML = "<p>Browser speech recognition is unavailable here — try the bottom-right <strong>AU-Setu Search</strong> mic (MediaRecorder) or type your question above.</p>";
+        chatBox.appendChild(note);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return;
+      }
+      const r = new Rec();
+      r.lang = activeLang === "hi" ? "hi-IN" : "en-IN";
+      btn.classList.add("rec"); btn.textContent = "Listening...";
+      r.onresult = (ev) => askHero(ev.results[0][0].transcript);
+      r.onend = () => { btn.classList.remove("rec"); btn.textContent = "🎙 Voice"; };
+      r.start();
+    });
+
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeProviderModal(); });
+
+    async function refreshHealth() {
+      try {
+        const [h, s] = await Promise.all([
+          (await fetch("/v1/health")).json(),
+          (await fetch("/v1/admin/status")).json(),
+        ]);
+        document.getElementById("modeLabel").textContent = (h.llm_provider || "offline").toUpperCase();
+        document.getElementById("provSel").value = h.llm_provider || "offline";
+        document.getElementById("livePill").textContent = `✓ ${s.active_chunk_count} verified AU Bank chunks indexed (${s.documents.length} sources • ${s.quarantined_docs.length} /old/ archived quarantined • PII Guardrail ON)`;
+      } catch (e) {}
+    }
+    function openProviderModal() { document.getElementById("provModal").classList.add("open"); }
+    function closeProviderModal() { document.getElementById("provModal").classList.remove("open"); }
+    async function saveProvider() {
+      const provider = document.getElementById("provSel").value;
+      const api_key = document.getElementById("provKey").value;
+      await fetch("/v1/admin/provider", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ provider, api_key }),
+      });
+      document.getElementById("provKey").value = "";
+      closeProviderModal();
+      refreshHealth();
+    }
+    refreshHealth();
+  </script>
+
+  <script src="/widget/au-setu-widget.js" data-api=""></script>
+</body>
+</html>
