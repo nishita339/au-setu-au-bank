@@ -105,9 +105,9 @@ Note: 18% GST extra."""
         self.assertTrue(len(res.citations) >= 1)
         self.assertIn("Schedule-of-Charges-CC.pdf", res.citations[0].url)
 
-        # Second call hits exact cache
+        # Second call hits exact/hot LRU cache
         cached = pipeline.handle_query("Zenith+ aur LIT card mein cash withdrawal fee kitna hai?")
-        self.assertEqual(cached.cache_hit, "exact_faq")
+        self.assertIn(cached.cache_hit, ("exact_faq", "exact_faq_hot"))
 
         # Verify rollback works
         cfg = self.store.rollback_config("v1")
@@ -314,6 +314,18 @@ Note: 18% GST extra."""
             rstream = client.post("/v1/chat/stream", json={"query": "What is the cash advance fee on AU Zenith+?"})
             self.assertEqual(rstream.status_code, 200)
             self.assertIn("event: done", rstream.text)
+
+            rmet = client.get("/v1/metrics")
+            self.assertEqual(rmet.status_code, 200)
+            self.assertTrue(rmet.json()["total_requests"] >= 1)
+
+            rprom = client.get("/metrics")
+            self.assertEqual(rprom.status_code, 200)
+            self.assertIn("au_setu_requests_total", rprom.text)
+
+            from backend.engine.agent_graph import build_langchain_tools
+            tools = build_langchain_tools(self.store)
+            self.assertEqual(len(tools), 3)
 
 
 if __name__ == "__main__":

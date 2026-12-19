@@ -11,7 +11,8 @@ from typing import Any, Deque, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 import uvicorn
 
@@ -19,6 +20,7 @@ from backend.config import settings
 from backend.engine.llm_adapter import transcribe_audio_base64
 from backend.engine.pipeline import AUAssistantPipeline
 from backend.ingestion.crawler import CompliantSitemapCrawler
+from backend.observability.metrics import METRICS
 from backend.retrieval.hybrid_store import HybridKnowledgeStore
 
 ROOT_DIR = os.path.dirname(os.path.dirname(__file__))
@@ -188,10 +190,14 @@ class AUSetuAppService:
         """Compatibility helper for serverless Lambda and non-ASGI callers."""
         if path == "/v1/health":
             return 200, "json", self.health_payload()
+        if path == "/v1/metrics":
+            return 200, "json", METRICS.snapshot()
         if path == "/v1/openapi.json":
             return 200, "json", build_openapi_spec()
         if path == "/v1/admin/status":
-            return 200, "json", self.store.get_admin_status()
+            status = self.store.get_admin_status()
+            status["observability"] = METRICS.snapshot()
+            return 200, "json", status
         if path == "/v1/admin/conflicts":
             return 200, "json", {"conflicts": self.store.get_conflicts()}
         if path in ("/", "/demo"):
@@ -271,9 +277,7 @@ class AUSetuAppService:
                     os.environ["GROQ_API_KEY"] = api_key
                 elif provider == "openai":
                     os.environ["OPENAI_API_KEY"] = api_key
-            with self.store._lock:
-                self.store.conn.execute("DELETE FROM response_cache")
-                self.store.conn.commit()
+            self.store.clear_caches()
             return 200, {"llm_provider": provider, "key_configured": bool(api_key or provider == "offline")}
 
         return 404, {"error": f"Unknown endpoint: {path}"}
@@ -337,6 +341,7 @@ def create_app(db_path: str = settings.db_path) -> FastAPI:
     )
     fast_app.state.service = service
 
+    fast_app.add_middleware(GZipMiddleware, minimum_size=800)
     fast_app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -364,6 +369,14 @@ def create_app(db_path: str = settings.db_path) -> FastAPI:
     @fast_app.get("/v1/health", tags=["System"])
     def health() -> Dict[str, Any]:
         return service.health_payload()
+
+    @fast_app.get("/v1/metrics", tags=["Observability"])
+    def inference_metrics() -> Dict[str, Any]:
+        return METRICS.snapshot()
+
+    @fast_app.get("/metrics", tags=["Observability"])
+    def prometheus_metrics() -> PlainTextResponse:
+        return PlainTextResponse(METRICS.to_prometheus(), media_type="text/plain; version=0.0.4")
 
     @fast_app.get("/v1/openapi.json", include_in_schema=False)
     def versioned_openapi() -> Dict[str, Any]:
@@ -410,7 +423,9 @@ def create_app(db_path: str = settings.db_path) -> FastAPI:
 
     @fast_app.get("/v1/admin/status", tags=["Admin & Governance"])
     def admin_status() -> Dict[str, Any]:
-        return service.store.get_admin_status()
+        status = service.store.get_admin_status()
+        status["observability"] = METRICS.snapshot()
+        return status
 
     @fast_app.get("/v1/admin/conflicts", tags=["Admin & Governance"])
     def admin_conflicts() -> Dict[str, Any]:

@@ -55,7 +55,7 @@ class Settings:
     )
     cache_ttl_seconds: int = int(os.getenv("CACHE_TTL_SECONDS", "86400"))
     semantic_cache_threshold: float = float(os.getenv("SEMANTIC_CACHE_THRESHOLD", "0.94"))
-    rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "60"))
+    rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "240"))
     llm_timeout_seconds: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "3.5"))
     enable_scheduler: bool = os.getenv("ENABLE_SCHEDULER", "false").lower() == "true"
     crawl_refresh_hours: int = int(os.getenv("CRAWL_REFRESH_HOURS", "24"))

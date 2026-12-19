@@ -25,15 +25,15 @@ pinned: false
    - `live_sync.py`: Syncs live pages directly from `https://www.au.bank.in` into the knowledge store.
 2. **Multilingual NLU, Dense LSI Vector Retrieval & Reranking (`backend/retrieval/`)**
    - `normalizer.py`: Auto-detects user language (`en`, `hinglish`, `hi`, `mr`, `gu`, `ta`, `bn`), repairs Romanized Hinglish typos (`balnce`, `savng`, `chrg`), maps Indic banking anchors, and resolves multi-turn pronoun carryover (`its`, `ispe`, `that`).
-   - `hybrid_store.py` & `pg_redis_adapter.py`: Thread-safe 3-way hybrid retrieval combining **BM25** + **character n-gram TF-IDF** + **TruncatedSVD (LSI) Dense Semantic Vector Embeddings**, fused via **Reciprocal Rank Fusion (RRF)** and re-ranked by a **Cross-Feature Reranker** (`rerank_score`), with optional `PostgreSQL pgvector` & `Redis` drivers and 2-tier exact + semantic caching.
-3. **Layered ML Safety, 3-Way Router & Citation Verification (`backend/safety/`, `backend/engine/`)**
-   - `pii_scrubber.py`: Masks Aadhaar, PAN, card numbers, CVV, PIN, and OTPs **before** synthesis or audit logging.
-   - `intent_classifier.py` & `guardrail.py`: Combines deterministic regex/Base64 decoding with a supervised **Word+Char TF-IDF Logistic Regression Intent & Jailbreak Classifier** (`public_info`, `personal_action`, `financial_advice`, `injection`), preventing false refusals while handing off personal actions to **AU 0101 App**, **Video Banking (8 AM–8 PM)**, and **1800 1200 1200 / 1800 1200 1500**.
-   - `conversational_composer.py` & `llm_adapter.py`: Entity-filtered natural Markdown synthesis in the user's detected language, plus live `gemini`, `groq` (+ Whisper ASR), `openai`, and `bedrock` adapters with automatic deterministic fallback.
-   - `verifier.py`: Deterministic verification gate confirming every number, `%` rate, and URL exists verbatim in retrieved parent sources, plus sentence-level citation faithfulness scoring.
+   - `hybrid_store.py` & `pg_redis_adapter.py`: Thread-safe SQLite WAL + In-Memory Hot LRU Cache (`1,024` entries) + 3-way hybrid retrieval combining **BM25** + **character n-gram TF-IDF** + **TruncatedSVD (LSI) Dense Semantic Vector Embeddings**, fused via **Reciprocal Rank Fusion (RRF)** and re-ranked by a **Cross-Feature Reranker**, with optional `PostgreSQL pgvector` & `Redis` drivers.
+3. **LangGraph Agentic Workflow, Deep Learning Safety & MLOps (`backend/engine/`, `backend/safety/`, `backend/observability/`)**
+   - `agent_graph.py`: Compiled **LangGraph `StateGraph`** orchestrating conditional nodes and **LangChain `@tool`** invocations (`au_hybrid_policy_search`, `au_branch_sql_locator`, `au_official_escalation_channels`) with deterministic verification routing.
+   - `intent_classifier.py` & `guardrail.py`: Soft-voting ensemble combining a **Deep Multi-Layer Perceptron Neural Network (`MLPClassifier`, 64->32 ReLU, Adam)** + **Balanced Logistic Regression** over word & char TF-IDF features, paired with regex/Base64 guardrails and official support handoffs.
+   - `llm_adapter.py` & `verifier.py`: `gemini`, `groq` (+ Whisper ASR), `openai`, and `bedrock` adapters protected by an **LLM Circuit Breaker & bounded concurrency semaphore**, automatic deterministic offline fallback, and strict numeric/URL + sentence-level citation verification.
+   - `metrics.py`: Live MLOps telemetry exporting `/v1/metrics` JSON and `/metrics` **Prometheus** metrics (latency `p50/p95/p99`, in-flight concurrency, cache-tier hit ratio, circuit breaker trips, faithfulness).
 4. **FastAPI Backend, Embeddable Widget & Admin Console (`backend/app.py`, `widget/`, `demo/`)**
-   - **FastAPI + Uvicorn ASGI** backend with Pydantic v2 schema validation, interactive Swagger docs (`/docs`), OpenAPI contract (`/v1/openapi.json`), and async SSE streaming (`/v1/chat/stream`).
-   - Clean AU Bank Search Portal (`/`) with automatic language response matching, voice input/output, drop-in Shadow DOM `<au-setu-assistant>` Web Component (`/widget/au-setu-widget.js`), and Admin Conflict/Audit Console (`/admin`).
+   - **FastAPI + Uvicorn ASGI** backend with Pydantic v2 schema validation, GZip compression, interactive Swagger docs (`/docs`), OpenAPI contract (`/v1/openapi.json`), and async SSE streaming (`/v1/chat/stream`).
+   - Clean AU Bank Search Portal (`/`) with automatic language response matching, voice input/output, drop-in Shadow DOM `<au-setu-assistant>` Web Component (`/widget/au-setu-widget.js`), and MLOps/Conflict/Audit Admin Console (`/admin`).
 
 ---
 

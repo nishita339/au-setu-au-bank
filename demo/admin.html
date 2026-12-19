@@ -40,6 +40,11 @@
     </div>
 
     <div class="panel">
+      <h3 style="margin:0 0 8px 0;">MLOps Inference, LangGraph &amp; Traffic Observability (<a href="/v1/metrics" target="_blank">/v1/metrics</a> | <a href="/metrics" target="_blank">Prometheus /metrics</a>)</h3>
+      <div id="mlopsBar" style="font-size:13px;color:#334155;line-height:1.6;">Loading live MLOps telemetry...</div>
+    </div>
+
+    <div class="panel">
       <h3 style="margin:0;">Side-by-Side Policy Conflict Queue (Stale vs. Active 2026)</h3>
       <table><thead><tr><th>Quarantined (/old/) Source</th><th>Legacy Date</th><th>Reason</th><th>Superseded By (Active Index)</th></tr></thead><tbody id="conflictTbl"></tbody></table>
     </div>
@@ -64,6 +69,17 @@
       document.getElementById("cfg").textContent = `${d.config.version_id} (${d.config.index_version})${drv}`;
       const fb = d.feedback_summary ? `${d.feedback_summary.csat_pct}% (${d.feedback_summary.total}) | ` : "";
       document.getElementById("cost").textContent = `${fb}₹${d.total_estimated_cost_inr}`;
+      const obs = d.observability || {};
+      const ml = d.ml_stack || {};
+      document.getElementById("mlopsBar").innerHTML = `
+        <strong>Workflow:</strong> ${ml.orchestration || "-"} &nbsp;|&nbsp;
+        <strong>ML &amp; DL Safety:</strong> ${ml.safety_classifier || "-"} &nbsp;|&nbsp;
+        <strong>Retrieval:</strong> ${ml.retrieval || "-"} (${ml.dense_embedding_dim || 0}-d SVD)<br/>
+        <strong>Traffic &amp; Latency:</strong> ${obs.total_requests ?? 0} requests (Peak In-Flight: ${obs.peak_in_flight ?? 0}) &nbsp;|&nbsp;
+        p50: <strong>${(obs.latency_ms && obs.latency_ms.p50) ?? 0} ms</strong>, p95: <strong>${(obs.latency_ms && obs.latency_ms.p95) ?? 0} ms</strong> &nbsp;|&nbsp;
+        Cache Hit Rate: <strong>${Math.round((obs.cache_hit_rate ?? 0) * 100)}%</strong> &nbsp;|&nbsp;
+        Circuit Breaker Trips: <strong>${obs.circuit_breaker_trips ?? 0}</strong>
+      `;
       const conflicts = d.conflicts || [];
       document.getElementById("conflictTbl").innerHTML = conflicts.length ? conflicts.map(c => `
         <tr>

@@ -7,8 +7,9 @@ import re
 import sqlite3
 import threading
 import uuid
-from collections import Counter
+from collections import Counter, OrderedDict
 from datetime import datetime, timezone
+import hashlib
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -36,8 +37,17 @@ class HybridKnowledgeStore:
         self.db_path = db_path
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
         self._lock = threading.RLock()
-        self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=10.0)
         self.conn.row_factory = sqlite3.Row
+        try:
+            self.conn.execute("PRAGMA journal_mode=WAL")
+            self.conn.execute("PRAGMA synchronous=NORMAL")
+            self.conn.execute("PRAGMA busy_timeout=5000")
+            self.conn.execute("PRAGMA temp_store=MEMORY")
+        except Exception:
+            pass
+        self._hot_cache: OrderedDict[Tuple[str, str], Dict[str, Any]] = OrderedDict()
+        self._hot_cache_max = 1024
         self.redis_cache = OptionalRedisCache(
             redis_url=os.getenv("REDIS_URL", ""),
             ttl_seconds=settings.cache_ttl_seconds,
@@ -445,19 +455,57 @@ class HybridKnowledgeStore:
         matched = [dict(r) for r in rows if r["city"] in q_low or any(w in r["details"].lower() for w in _tokenize(q_low) if len(w) > 3)]
         return matched or [dict(r) for r in rows[:3]]
 
-    def get_cache(self, query_key: str, index_version: str) -> Optional[Dict[str, Any]]:
+    def make_cache_key(self, cache_text: str) -> str:
+        return hashlib.sha256(cache_text.encode("utf-8")).hexdigest()
+
+    def clear_caches(self) -> None:
+        with self._lock:
+            self._hot_cache.clear()
+            self.conn.execute("DELETE FROM response_cache")
+            self.conn.commit()
+
+    def get_cache_with_tier(self, query_key: str, index_version: str) -> Tuple[Optional[Dict[str, Any]], str]:
+        mem_key = (index_version, query_key)
+        with self._lock:
+            hit = self._hot_cache.get(mem_key)
+            if hit is not None:
+                self._hot_cache.move_to_end(mem_key)
+                return dict(hit), "exact_faq_hot"
+
         if self.redis_cache.enabled:
             cached = self.redis_cache.get_exact(query_key, index_version)
             if cached:
-                return cached
+                with self._lock:
+                    self._hot_cache[mem_key] = dict(cached)
+                    if len(self._hot_cache) > self._hot_cache_max:
+                        self._hot_cache.popitem(last=False)
+                return cached, "redis_exact"
+
         with self._lock:
             row = self.conn.execute(
                 "SELECT response_json FROM response_cache WHERE cache_key=? AND index_version=?",
                 (query_key, index_version),
             ).fetchone()
-        return json.loads(row["response_json"]) if row else None
+        if row:
+            parsed = json.loads(row["response_json"])
+            with self._lock:
+                self._hot_cache[mem_key] = dict(parsed)
+                if len(self._hot_cache) > self._hot_cache_max:
+                    self._hot_cache.popitem(last=False)
+            return parsed, "exact_faq"
+        return None, "none"
+
+    def get_cache(self, query_key: str, index_version: str) -> Optional[Dict[str, Any]]:
+        data, _ = self.get_cache_with_tier(query_key, index_version)
+        return data
 
     def set_cache(self, query_key: str, query_text: str, index_version: str, response_dict: Dict[str, Any]) -> None:
+        mem_key = (index_version, query_key)
+        with self._lock:
+            self._hot_cache[mem_key] = dict(response_dict)
+            self._hot_cache.move_to_end(mem_key)
+            if len(self._hot_cache) > self._hot_cache_max:
+                self._hot_cache.popitem(last=False)
         if self.redis_cache.enabled:
             self.redis_cache.set_exact(query_key, index_version, response_dict)
         with self._lock:
@@ -573,6 +621,7 @@ class HybridKnowledgeStore:
                 )
 
         if inserted or updated:
+            self._hot_cache.clear()
             cur.execute("DELETE FROM response_cache")
 
         active_cnt = sum(1 for d in crawled_docs if d["status"] == "active")
@@ -632,7 +681,7 @@ class HybridKnowledgeStore:
     def semantic_cache_lookup(self, query_text: str, index_version: str, threshold: float = 0.94) -> Optional[Dict[str, Any]]:
         with self._lock:
             rows = self.conn.execute(
-                "SELECT query_text, response_json FROM response_cache WHERE index_version=?",
+                "SELECT query_text, response_json FROM response_cache WHERE index_version=? ORDER BY created_at DESC LIMIT 150",
                 (index_version,),
             ).fetchall()
         if not rows:
@@ -697,9 +746,10 @@ class HybridKnowledgeStore:
                 "postgres_pgvector": "active" if self.pg_mirror.enabled else "fallback_sqlite",
             },
             "ml_stack": {
+                "orchestration": "LangGraph StateGraph + LangChain @tool Workflow",
                 "retrieval": "BM25 + Char-Subword TF-IDF + SVD-LSI Dense Embeddings (RRF + Cross-Feature Reranker)",
                 "dense_embedding_dim": int(self._dense_embeddings.shape[1]) if self._dense_embeddings is not None else 0,
-                "safety_classifier": "Supervised Word+Char TF-IDF LogisticRegression + Deterministic Regex/Base64 Guardrail",
+                "safety_classifier": "Deep Learning MLP (64-32 ReLU) + LogisticRegression Soft-Voting Ensemble",
                 "citation_verifier": "Deterministic Numeric/URL Gate + Sentence-Level Attribution Check",
             },
         }

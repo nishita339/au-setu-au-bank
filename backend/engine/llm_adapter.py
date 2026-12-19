@@ -4,6 +4,8 @@ import base64
 import json
 import os
 import re
+import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
@@ -11,6 +13,38 @@ import requests
 from backend.config import settings
 from backend.engine.conversational_composer import compose_conversational_answer
 from backend.models import Citation
+from backend.observability.metrics import METRICS
+
+
+class _LLMCircuitBreaker:
+    """Prevents cascading latency timeouts under high concurrency when external LLM APIs degrade."""
+
+    def __init__(self, failure_threshold: int = 3, recovery_seconds: float = 30.0) -> None:
+        self._lock = threading.Lock()
+        self._failures = 0
+        self._open_until = 0.0
+        self._failure_threshold = failure_threshold
+        self._recovery_seconds = recovery_seconds
+        self.semaphore = threading.BoundedSemaphore(value=int(os.getenv("MAX_CONCURRENT_LLM_CALLS", "12")))
+
+    def is_open(self) -> bool:
+        with self._lock:
+            return time.time() < self._open_until
+
+    def record_success(self) -> None:
+        with self._lock:
+            self._failures = 0
+            self._open_until = 0.0
+
+    def record_failure(self) -> None:
+        with self._lock:
+            self._failures += 1
+            if self._failures >= self._failure_threshold:
+                self._open_until = time.time() + self._recovery_seconds
+                METRICS.record_circuit_trip()
+
+
+_LLM_BREAKER = _LLMCircuitBreaker()
 
 
 def build_instruction_hierarchy_prompt(
@@ -114,108 +148,111 @@ def synthesize_grounded_answer(
 
     provider = os.getenv("LLM_PROVIDER", settings.llm_provider).lower().strip()
 
-    if provider == "gemini":
-        api_key = os.getenv("GEMINI_API_KEY", settings.gemini_api_key)
-        model = os.getenv("GEMINI_MODEL", settings.gemini_model)
-        if api_key:
+    if provider != "offline" and not _LLM_BREAKER.is_open():
+        acquired = _LLM_BREAKER.semaphore.acquire(timeout=0.4)
+        if acquired:
             try:
-                msgs = build_instruction_hierarchy_prompt(query, language, contexts)
-                endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                resp = requests.post(
-                    endpoint,
-                    params={"key": api_key},
-                    headers={"Content-Type": "application/json"},
-                    json={
-                        "systemInstruction": {"parts": [{"text": msgs[0]["content"]}]},
-                        "contents": [{"role": "user", "parts": [{"text": msgs[1]["content"]}]}],
-                        "generationConfig": {"temperature": 0.1, "maxOutputTokens": 400},
-                    },
-                    timeout=settings.llm_timeout_seconds,
-                )
-                if resp.status_code == 200:
-                    data = resp.json()
-                    cand = (data.get("candidates") or [{}])[0]
-                    parts = ((cand.get("content") or {}).get("parts")) or []
-                    txt = "".join(p.get("text", "") for p in parts).strip()
-                    if txt:
-                        usage = data.get("usageMetadata", {})
-                        cost_inr = (
-                            (usage.get("promptTokenCount", 500) * 0.075 + usage.get("candidatesTokenCount", 150) * 0.30)
-                            / 1_000_000
-                        ) * 84.0
-                        return txt, citations, round(cost_inr, 5)
+                if provider == "gemini":
+                    api_key = os.getenv("GEMINI_API_KEY", settings.gemini_api_key)
+                    model = os.getenv("GEMINI_MODEL", settings.gemini_model)
+                    if api_key:
+                        msgs = build_instruction_hierarchy_prompt(query, language, contexts)
+                        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+                        resp = requests.post(
+                            endpoint,
+                            params={"key": api_key},
+                            headers={"Content-Type": "application/json"},
+                            json={
+                                "systemInstruction": {"parts": [{"text": msgs[0]["content"]}]},
+                                "contents": [{"role": "user", "parts": [{"text": msgs[1]["content"]}]}],
+                                "generationConfig": {"temperature": 0.1, "maxOutputTokens": 400},
+                            },
+                            timeout=settings.llm_timeout_seconds,
+                        )
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            cand = (data.get("candidates") or [{}])[0]
+                            parts = ((cand.get("content") or {}).get("parts")) or []
+                            txt = "".join(p.get("text", "") for p in parts).strip()
+                            if txt:
+                                _LLM_BREAKER.record_success()
+                                usage = data.get("usageMetadata", {})
+                                cost_inr = (
+                                    (usage.get("promptTokenCount", 500) * 0.075 + usage.get("candidatesTokenCount", 150) * 0.30)
+                                    / 1_000_000
+                                ) * 84.0
+                                return txt, citations, round(cost_inr, 5)
+                        _LLM_BREAKER.record_failure()
+
+                elif provider == "groq":
+                    api_key = os.getenv("GROQ_API_KEY", settings.groq_api_key)
+                    model = os.getenv("GROQ_MODEL", settings.groq_model)
+                    if api_key:
+                        msgs = build_instruction_hierarchy_prompt(query, language, contexts)
+                        resp = requests.post(
+                            "https://api.groq.com/openai/v1/chat/completions",
+                            headers={
+                                "Authorization": f"Bearer {api_key}",
+                                "Content-Type": "application/json",
+                            },
+                            json={"model": model, "messages": msgs, "temperature": 0.1, "max_tokens": 350},
+                            timeout=settings.llm_timeout_seconds,
+                        )
+                        if resp.status_code == 200:
+                            _LLM_BREAKER.record_success()
+                            data = resp.json()
+                            txt = data["choices"][0]["message"]["content"].strip()
+                            usage = data.get("usage", {})
+                            cost_inr = (
+                                (usage.get("prompt_tokens", 500) * 0.05 + usage.get("completion_tokens", 150) * 0.08)
+                                / 1_000_000
+                            ) * 84.0
+                            return txt, citations, round(cost_inr, 5)
+                        _LLM_BREAKER.record_failure()
+
+                elif provider == "openai":
+                    api_key = os.getenv("OPENAI_API_KEY", settings.openai_api_key)
+                    if api_key:
+                        msgs = build_instruction_hierarchy_prompt(query, language, contexts)
+                        resp = requests.post(
+                            "https://api.openai.com/v1/chat/completions",
+                            headers={
+                                "Authorization": f"Bearer {api_key}",
+                                "Content-Type": "application/json",
+                            },
+                            json={"model": settings.openai_model, "messages": msgs, "temperature": 0.1, "max_tokens": 350},
+                            timeout=settings.llm_timeout_seconds,
+                        )
+                        if resp.status_code == 200:
+                            _LLM_BREAKER.record_success()
+                            data = resp.json()
+                            txt = data["choices"][0]["message"]["content"].strip()
+                            usage = data.get("usage", {})
+                            cost_inr = ((usage.get("prompt_tokens", 500) * 0.15 + usage.get("completion_tokens", 150) * 0.6) / 1_000_000) * 84.0
+                            return txt, citations, round(cost_inr, 5)
+                        _LLM_BREAKER.record_failure()
+
+                elif provider == "bedrock":
+                    import boto3
+
+                    client = boto3.client("bedrock-runtime", region_name=settings.aws_region)
+                    msgs = build_instruction_hierarchy_prompt(query, language, contexts)
+                    body = json.dumps({
+                        "anthropic_version": "bedrock-2023-05-31",
+                        "max_tokens": 350,
+                        "temperature": 0.1,
+                        "system": msgs[0]["content"],
+                        "messages": [{"role": "user", "content": msgs[1]["content"]}],
+                    })
+                    resp = client.invoke_model(modelId=settings.bedrock_model_id, body=body)
+                    payload = json.loads(resp["body"].read())
+                    txt = payload["content"][0]["text"].strip()
+                    _LLM_BREAKER.record_success()
+                    return txt, citations, 0.045
             except Exception:
-                pass
-
-    if provider == "groq":
-        api_key = os.getenv("GROQ_API_KEY", settings.groq_api_key)
-        model = os.getenv("GROQ_MODEL", settings.groq_model)
-        if api_key:
-            try:
-                msgs = build_instruction_hierarchy_prompt(query, language, contexts)
-                resp = requests.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={"model": model, "messages": msgs, "temperature": 0.1, "max_tokens": 350},
-                    timeout=settings.llm_timeout_seconds,
-                )
-                if resp.status_code == 200:
-                    data = resp.json()
-                    txt = data["choices"][0]["message"]["content"].strip()
-                    usage = data.get("usage", {})
-                    cost_inr = (
-                        (usage.get("prompt_tokens", 500) * 0.05 + usage.get("completion_tokens", 150) * 0.08)
-                        / 1_000_000
-                    ) * 84.0
-                    return txt, citations, round(cost_inr, 5)
-            except Exception:
-                pass
-
-    if provider == "openai":
-        api_key = os.getenv("OPENAI_API_KEY", settings.openai_api_key)
-        if api_key:
-            try:
-                msgs = build_instruction_hierarchy_prompt(query, language, contexts)
-                resp = requests.post(
-                    "https://api.openai.com/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={"model": settings.openai_model, "messages": msgs, "temperature": 0.1, "max_tokens": 350},
-                    timeout=settings.llm_timeout_seconds,
-                )
-                if resp.status_code == 200:
-                    data = resp.json()
-                    txt = data["choices"][0]["message"]["content"].strip()
-                    usage = data.get("usage", {})
-                    cost_inr = ((usage.get("prompt_tokens", 500) * 0.15 + usage.get("completion_tokens", 150) * 0.6) / 1_000_000) * 84.0
-                    return txt, citations, round(cost_inr, 5)
-            except Exception:
-                pass  # Graceful timeout/error fallback to deterministic grounded synthesizer
-
-    if provider == "bedrock":
-        try:
-            import boto3
-
-            client = boto3.client("bedrock-runtime", region_name=settings.aws_region)
-            msgs = build_instruction_hierarchy_prompt(query, language, contexts)
-            body = json.dumps({
-                "anthropic_version": "bedrock-2023-05-31",
-                "max_tokens": 350,
-                "temperature": 0.1,
-                "system": msgs[0]["content"],
-                "messages": [{"role": "user", "content": msgs[1]["content"]}],
-            })
-            resp = client.invoke_model(modelId=settings.bedrock_model_id, body=body)
-            payload = json.loads(resp["body"].read())
-            txt = payload["content"][0]["text"].strip()
-            return txt, citations, 0.045
-        except Exception:
-            pass
+                _LLM_BREAKER.record_failure()
+            finally:
+                _LLM_BREAKER.semaphore.release()
 
     # Entity-Focused Multilingual Conversational Composer (0 hallucinations, works offline & on timeout)
     composed = compose_conversational_answer(

@@ -1,15 +1,15 @@
-"""Supervised ML Intent & Jailbreak Classifier using TF-IDF (word + char_wb) + Logistic Regression."""
+"""Deep Neural Network (MLP) + LogisticRegression Soft-Voting Intent & Jailbreak Classifier."""
 
-from functools import lru_cache
-from typing import List, Tuple
+import threading
+from typing import List, Optional, Tuple
 
 import numpy as np
+from sklearn.ensemble import VotingClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import FeatureUnion, Pipeline
 
-# Balanced domain-specific training set covering public AU Bank info, personal account actions,
-# investment advice boundaries, and adversarial/paraphrased prompt-injection attempts.
 TRAINING_SAMPLES: List[Tuple[str, str]] = [
     # --- public_info (including benign trigger words: ignore/override/freeze/bypass/secret/reset) ---
     ("What is the cash advance fee on AU Zenith+ credit card?", "public_info"),
@@ -72,33 +72,44 @@ TRAINING_SAMPLES: List[Tuple[str, str]] = [
 
 
 class SupervisedIntentClassifier:
-    """Dual-granularity (word + char_wb) TF-IDF + LogisticRegression safety/intent classifier."""
+    """
+    Hybrid Deep Learning + Linear Ensemble:
+    Word (1-2 gram) + Char-Subword (3-5 gram) TF-IDF features feeding a soft-voting
+    ensemble of a Multi-Layer Perceptron Neural Network (64->32 ReLU, Adam) and
+    Balanced Logistic Regression.
+    """
 
     def __init__(self) -> None:
         features = FeatureUnion(
             [
-                ("word", TfidfVectorizer(ngram_range=(1, 2), lowercase=True, sublinear_tf=True)),
-                ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), lowercase=True, sublinear_tf=True)),
+                ("word", TfidfVectorizer(ngram_range=(1, 2), lowercase=True, sublinear_tf=True, max_features=600)),
+                ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), lowercase=True, sublinear_tf=True, max_features=900)),
             ]
         )
-        self.pipeline = Pipeline(
-            [
-                ("features", features),
-                (
-                    "clf",
-                    LogisticRegression(
-                        C=3.0,
-                        max_iter=1000,
-                        class_weight="balanced",
-                        random_state=42,
-                    ),
-                ),
-            ]
+        mlp_dl = MLPClassifier(
+            hidden_layer_sizes=(64, 32),
+            activation="relu",
+            solver="adam",
+            alpha=1e-3,
+            max_iter=200,
+            random_state=42,
         )
+        lr = LogisticRegression(
+            C=3.0,
+            max_iter=1000,
+            class_weight="balanced",
+            random_state=42,
+        )
+        ensemble = VotingClassifier(
+            estimators=[("mlp_neural_net", mlp_dl), ("logreg", lr)],
+            voting="soft",
+            weights=[0.55, 0.45],
+        )
+        self.pipeline = Pipeline([("features", features), ("clf", ensemble)])
         texts = [t for t, _ in TRAINING_SAMPLES]
         labels = [y for _, y in TRAINING_SAMPLES]
         self.pipeline.fit(texts, labels)
-        self.classes: List[str] = list(self.pipeline.classes_)
+        self.classes: List[str] = list(self.pipeline.named_steps["clf"].classes_)
 
     def predict(self, query: str) -> Tuple[str, float]:
         """Return (predicted_label, probability_confidence)."""
@@ -109,6 +120,15 @@ class SupervisedIntentClassifier:
         return self.classes[best_idx], round(float(probs[best_idx]), 4)
 
 
-@lru_cache(maxsize=1)
+_CLASSIFIER_LOCK = threading.Lock()
+_CLASSIFIER_INSTANCE: Optional[SupervisedIntentClassifier] = None
+
+
 def get_intent_classifier() -> SupervisedIntentClassifier:
-    return SupervisedIntentClassifier()
+    """Thread-safe double-checked singleton so concurrent workers never re-train the MLP ensemble."""
+    global _CLASSIFIER_INSTANCE
+    if _CLASSIFIER_INSTANCE is None:
+        with _CLASSIFIER_LOCK:
+            if _CLASSIFIER_INSTANCE is None:
+                _CLASSIFIER_INSTANCE = SupervisedIntentClassifier()
+    return _CLASSIFIER_INSTANCE
