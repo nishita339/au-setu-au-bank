@@ -1,3 +1,13 @@
+---
+title: AU-Setu — AU Bank AI Search
+emoji: 🔍
+colorFrom: purple
+colorTo: red
+sdk: docker
+app_port: 8000
+pinned: false
+---
+
 # AU-Setu — Citation-First, Multilingual Conversational Search Assistant (AUreka 2026 Theme 1)
 
 **Submitted By:** Nishita Singh (`Rajasthan Technical University, Kota`)  
