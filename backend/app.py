@@ -1,13 +1,19 @@
-"""Zero-dependency HTTP API Server & Static Host for AU-Setu Widget and Admin Console."""
+"""FastAPI ASGI server, OpenAPI contract, SSE streaming, and static UI host for AU-Setu."""
 
+import asyncio
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 import json
 import os
 import threading
 import time
-from collections import defaultdict, deque
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Deque, Dict, Optional, Tuple
-from urllib.parse import urlparse
+from typing import Any, Deque, Dict, List, Optional, Tuple
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+import uvicorn
 
 from backend.config import settings
 from backend.engine.llm_adapter import transcribe_audio_base64
@@ -18,57 +24,68 @@ from backend.retrieval.hybrid_store import HybridKnowledgeStore
 ROOT_DIR = os.path.dirname(os.path.dirname(__file__))
 
 
-def build_openapi_spec() -> Dict[str, Any]:
-    """Return OpenAPI 3.0.3 contract for versioned AU-Setu REST APIs."""
-    return {
-        "openapi": "3.0.3",
-        "info": {
-            "title": "AU-Setu Conversational Discovery API",
-            "version": "1.1.0",
-            "description": "Citation-grounded, multilingual, PII-safe RAG search API for AU Small Finance Bank.",
-        },
-        "paths": {
-            "/v1/health": {"get": {"summary": "Health and active config version"}},
-            "/v1/chat": {
-                "post": {
-                    "summary": "Natural-language banking Q&A with sentence citations",
-                    "requestBody": {"required": True},
-                }
-            },
-            "/v1/chat/stream": {
-                "post": {
-                    "summary": "Real-time Server-Sent Events (SSE) streaming conversational search",
-                    "requestBody": {"required": True},
-                }
-            },
-            "/v1/voice": {"post": {"summary": "Multilingual / Hinglish voice transcript or audio ASR Q&A"}},
-            "/v1/feedback": {"post": {"summary": "Record thumbs-up/down quality & grounding feedback per audit_id"}},
-            "/v1/admin/status": {"get": {"summary": "Crawl telemetry, quarantine list, conflicts, and cost metrics"}},
-            "/v1/admin/conflicts": {"get": {"summary": "Active vs. quarantined /old/ policy conflict pairs"}},
-            "/v1/admin/crawl": {"post": {"summary": "Trigger seed, live sitemap discovery+fetch, or custom URL ingestion"}},
-            "/v1/admin/rollback": {"post": {"summary": "1-click rollback to prior index and prompt version"}},
-        },
-    }
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class ChatRequest(BaseModel):
+    query: str = Field(..., min_length=1, description="Customer natural-language query in any language")
+    history: Optional[List[Dict[str, str]]] = Field(default=None, description="Prior conversation turns")
+    language: Optional[str] = Field(default=None, description="Optional override; auto-detected when omitted")
+
+
+class VoiceRequest(BaseModel):
+    transcript: Optional[str] = Field(default=None, description="Speech-to-text transcript")
+    audio_base64: Optional[str] = Field(default=None, description="Base64 encoded audio clip for server ASR")
+    mime_type: str = Field(default="audio/webm")
+    history: Optional[List[Dict[str, str]]] = None
+    language: Optional[str] = None
+
+
+class FeedbackRequest(BaseModel):
+    audit_id: str = Field(..., min_length=1)
+    helpful: bool = True
+    comment: str = ""
+
+
+class CrawlRequest(BaseModel):
+    mode: str = Field(default="seed", description="seed | live_sitemap | custom_urls")
+    fetch: bool = False
+    max_urls: int = Field(default=25, ge=1, le=200)
+    base_url: str = "https://www.au.bank.in"
+    urls: Optional[List[str]] = None
+
+
+class RollbackRequest(BaseModel):
+    version_id: str = "v1"
+
+
+class ProviderRequest(BaseModel):
+    provider: str = Field(default="offline", description="offline | gemini | groq | openai | bedrock")
+    api_key: str = ""
 
 
 class RateLimiter:
     def __init__(self, max_per_min: int = 60) -> None:
         self.max_per_min = max_per_min
         self.hits: Dict[str, Deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
 
     def allow(self, ip: str) -> bool:
         now = time.time()
-        q = self.hits[ip]
-        while q and now - q[0] > 60.0:
-            q.popleft()
-        if len(q) >= self.max_per_min:
-            return False
-        q.append(now)
-        return True
+        with self._lock:
+            q = self.hits[ip]
+            while q and now - q[0] > 60.0:
+                q.popleft()
+            if len(q) >= self.max_per_min:
+                return False
+            q.append(now)
+            return True
 
 
 class AUSetuAppService:
-    """Transport-agnostic JSON/static service handler (testable without socket bind)."""
+    """Transport-agnostic service facade backing FastAPI routes and AWS Lambda handler."""
 
     def __init__(self, db_path: str = settings.db_path) -> None:
         self.store = HybridKnowledgeStore(db_path)
@@ -76,7 +93,9 @@ class AUSetuAppService:
         self.crawler = CompliantSitemapCrawler()
         self.limiter = RateLimiter(settings.rate_limit_per_minute)
         self._scheduler_timer: Optional[threading.Timer] = None
-        if settings.enable_scheduler:
+
+    def start_scheduler(self) -> None:
+        if settings.enable_scheduler and self._scheduler_timer is None:
             self._schedule_next_crawl()
 
     def _schedule_next_crawl(self) -> None:
@@ -96,6 +115,13 @@ class AUSetuAppService:
         if self._scheduler_timer is not None:
             self._scheduler_timer.cancel()
             self._scheduler_timer = None
+
+    def close(self) -> None:
+        self.stop_scheduler()
+        try:
+            self.store.conn.close()
+        except Exception:
+            pass
 
     def run_crawl(self, body: Dict[str, Any]) -> Dict[str, Any]:
         mode = str(body.get("mode", "seed"))
@@ -130,17 +156,21 @@ class AUSetuAppService:
                 }
         return seed_res
 
+    def health_payload(self) -> Dict[str, Any]:
+        return {
+            "status": "ok",
+            "framework": "fastapi",
+            "env": settings.app_env,
+            "llm_provider": os.getenv("LLM_PROVIDER", settings.llm_provider),
+            "has_gemini_key": bool(os.getenv("GEMINI_API_KEY", settings.gemini_api_key)),
+            "has_groq_key": bool(os.getenv("GROQ_API_KEY", settings.groq_api_key)),
+            "config": self.store.get_active_config(),
+        }
+
     def dispatch_get(self, path: str) -> Tuple[int, str, Any]:
-        """Returns (status_code, kind ['json'|'file'], payload_or_relpath)."""
+        """Compatibility helper for serverless Lambda and non-ASGI callers."""
         if path == "/v1/health":
-            return 200, "json", {
-                "status": "ok",
-                "env": settings.app_env,
-                "llm_provider": os.getenv("LLM_PROVIDER", settings.llm_provider),
-                "has_gemini_key": bool(os.getenv("GEMINI_API_KEY", settings.gemini_api_key)),
-                "has_groq_key": bool(os.getenv("GROQ_API_KEY", settings.groq_api_key)),
-                "config": self.store.get_active_config(),
-            }
+            return 200, "json", self.health_payload()
         if path == "/v1/openapi.json":
             return 200, "json", build_openapi_spec()
         if path == "/v1/admin/status":
@@ -232,7 +262,7 @@ class AUSetuAppService:
         return 404, {"error": f"Unknown endpoint: {path}"}
 
     def stream_chat_events(self, body: Dict[str, Any], client_ip: str = "127.0.0.1"):
-        """Yield SSE (event_name, dict_or_str) tuples for real-time streaming UI."""
+        """Yield SSE (event_name, dict) tuples for real-time streaming responses."""
         if not self.limiter.allow(client_ip):
             yield "error", {"error": "Rate limit exceeded. Please try again shortly."}
             return
@@ -241,7 +271,7 @@ class AUSetuAppService:
             yield "error", {"error": "query is required"}
             return
 
-        yield "status", {"step": "normalizing", "label": "Checking guardrails & normalizing Hinglish/English query..."}
+        yield "status", {"step": "normalizing", "label": "Checking guardrails & detecting query language..."}
         yield "status", {"step": "retrieving", "label": "Searching approved au.bank.in index & tables..."}
         resp = self.pipeline.handle_query(
             query=q,
@@ -259,91 +289,145 @@ class AUSetuAppService:
         yield "done", resp.to_dict()
 
 
-def create_server(host: str = settings.host, port: int = settings.port, db_path: str = settings.db_path) -> ThreadingHTTPServer:
+def build_openapi_spec() -> Dict[str, Any]:
+    """Return OpenAPI 3.x schema directly from the FastAPI application."""
+    return app.openapi()
+
+
+def _client_ip(request: Request) -> str:
+    return (request.client.host if request.client else None) or "127.0.0.1"
+
+
+def create_app(db_path: str = settings.db_path) -> FastAPI:
     service = AUSetuAppService(db_path=db_path)
 
-    class Handler(BaseHTTPRequestHandler):
-        def _send_json(self, code: int, payload: Any) -> None:
-            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        service.start_scheduler()
+        try:
+            yield
+        finally:
+            service.close()
 
-        def _send_file(self, rel_path: str, content_type: str) -> None:
-            full = os.path.join(ROOT_DIR, rel_path)
-            if not os.path.isfile(full):
-                self._send_json(404, {"error": "File not found"})
-                return
-            with open(full, "rb") as f:
-                data = f.read()
-            self.send_response(200)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+    fast_app = FastAPI(
+        title="AU-Setu Conversational Search API",
+        version="1.2.0",
+        description=(
+            "FastAPI-powered, citation-grounded multilingual RAG & ML safety assistant "
+            "for AU Small Finance Bank's public website."
+        ),
+        lifespan=lifespan,
+    )
+    fast_app.state.service = service
 
-        def _read_json(self) -> Dict[str, Any]:
-            length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length) if length > 0 else b"{}"
-            return json.loads(raw.decode("utf-8"))
+    fast_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["*"],
+    )
 
-        def do_OPTIONS(self) -> None:
-            self._send_json(200, {"ok": True})
+    @fast_app.get("/", include_in_schema=False)
+    @fast_app.get("/demo", include_in_schema=False)
+    def serve_portal() -> FileResponse:
+        path = os.path.join(ROOT_DIR, "demo", "index.html")
+        return FileResponse(path, media_type="text/html; charset=utf-8")
 
-        def do_GET(self) -> None:
-            path = urlparse(self.path).path
-            code, kind, payload = service.dispatch_get(path)
-            if kind == "file":
-                self._send_file(payload[0], payload[1])
-            else:
-                self._send_json(code, payload)
+    @fast_app.get("/admin", include_in_schema=False)
+    def serve_admin() -> FileResponse:
+        path = os.path.join(ROOT_DIR, "demo", "admin.html")
+        return FileResponse(path, media_type="text/html; charset=utf-8")
 
-        def do_POST(self) -> None:
-            path = urlparse(self.path).path
-            try:
-                body = self._read_json()
-            except Exception:
-                self._send_json(400, {"error": "Invalid JSON body"})
-                return
+    @fast_app.get("/widget/au-setu-widget.js", include_in_schema=False)
+    def serve_widget() -> FileResponse:
+        path = os.path.join(ROOT_DIR, "widget", "au-setu-widget.js")
+        return FileResponse(path, media_type="application/javascript; charset=utf-8")
 
-            if path == "/v1/chat/stream":
-                self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                self.send_header("Cache-Control", "no-cache")
-                self.send_header("Connection", "close")
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.send_header("Access-Control-Allow-Headers", "Content-Type")
-                self.end_headers()
-                for ev_name, ev_data in service.stream_chat_events(body, self.client_address[0]):
-                    frame = f"event: {ev_name}\ndata: {json.dumps(ev_data, ensure_ascii=False)}\n\n".encode("utf-8")
-                    self.wfile.write(frame)
-                    self.wfile.flush()
-                    if ev_name == "token":
-                        time.sleep(0.015)
-                return
+    @fast_app.get("/v1/health", tags=["System"])
+    def health() -> Dict[str, Any]:
+        return service.health_payload()
 
-            code, payload = service.dispatch_post(path, body, self.client_address[0])
-            self._send_json(code, payload)
+    @fast_app.get("/v1/openapi.json", include_in_schema=False)
+    def versioned_openapi() -> Dict[str, Any]:
+        return fast_app.openapi()
 
-        def log_message(self, format: str, *args: Any) -> None:
-            return  # Keep server output clean
+    @fast_app.post("/v1/chat", tags=["Search & Chat"])
+    def chat(req: ChatRequest, request: Request) -> JSONResponse:
+        code, payload = service.dispatch_post("/v1/chat", req.model_dump(), _client_ip(request))
+        if code >= 400:
+            raise HTTPException(status_code=code, detail=payload.get("error", "Request failed"))
+        return JSONResponse(status_code=code, content=payload)
 
-    srv = ThreadingHTTPServer((host, port), Handler)
-    srv.au_service = service  # type: ignore[attr-defined]
-    return srv
+    @fast_app.post("/v1/chat/stream", tags=["Search & Chat"])
+    async def chat_stream(req: ChatRequest, request: Request) -> StreamingResponse:
+        body = req.model_dump()
+        ip = _client_ip(request)
+
+        async def _sse_generator():
+            for ev_name, ev_data in service.stream_chat_events(body, ip):
+                frame = f"event: {ev_name}\ndata: {json.dumps(ev_data, ensure_ascii=False)}\n\n"
+                yield frame
+                if ev_name == "token":
+                    await asyncio.sleep(0.015)
+
+        return StreamingResponse(
+            _sse_generator(),
+            media_type="text/event-stream; charset=utf-8",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @fast_app.post("/v1/voice", tags=["Search & Chat"])
+    def voice(req: VoiceRequest, request: Request) -> JSONResponse:
+        code, payload = service.dispatch_post("/v1/voice", req.model_dump(), _client_ip(request))
+        if code >= 400:
+            raise HTTPException(status_code=code, detail=payload.get("error", "Request failed"))
+        return JSONResponse(status_code=code, content=payload)
+
+    @fast_app.post("/v1/feedback", tags=["Observability"])
+    def feedback(req: FeedbackRequest, request: Request) -> JSONResponse:
+        code, payload = service.dispatch_post("/v1/feedback", req.model_dump(), _client_ip(request))
+        if code >= 400:
+            raise HTTPException(status_code=code, detail=payload.get("error", "Request failed"))
+        return JSONResponse(status_code=code, content=payload)
+
+    @fast_app.get("/v1/admin/status", tags=["Admin & Governance"])
+    def admin_status() -> Dict[str, Any]:
+        return service.store.get_admin_status()
+
+    @fast_app.get("/v1/admin/conflicts", tags=["Admin & Governance"])
+    def admin_conflicts() -> Dict[str, Any]:
+        return {"conflicts": service.store.get_conflicts()}
+
+    @fast_app.post("/v1/admin/crawl", tags=["Admin & Governance"])
+    def admin_crawl(req: CrawlRequest, request: Request) -> JSONResponse:
+        code, payload = service.dispatch_post("/v1/admin/crawl", req.model_dump(), _client_ip(request))
+        if code >= 400:
+            raise HTTPException(status_code=code, detail=payload.get("error", "Crawl failed"))
+        return JSONResponse(status_code=code, content=payload)
+
+    @fast_app.post("/v1/admin/rollback", tags=["Admin & Governance"])
+    def admin_rollback(req: RollbackRequest, request: Request) -> JSONResponse:
+        code, payload = service.dispatch_post("/v1/admin/rollback", req.model_dump(), _client_ip(request))
+        return JSONResponse(status_code=code, content=payload)
+
+    @fast_app.post("/v1/admin/provider", tags=["Admin & Governance"])
+    def admin_provider(req: ProviderRequest, request: Request) -> JSONResponse:
+        code, payload = service.dispatch_post("/v1/admin/provider", req.model_dump(), _client_ip(request))
+        if code >= 400:
+            raise HTTPException(status_code=code, detail=payload.get("error", "Invalid provider"))
+        return JSONResponse(status_code=code, content=payload)
+
+    return fast_app
+
+
+app = create_app()
 
 
 if __name__ == "__main__":
-    srv = create_server()
-    print(f"AU-Setu server running on http://{settings.host}:{settings.port}")
+    print(f"AU-Setu FastAPI server running on http://{settings.host}:{settings.port}")
     print(f"  Demo AU Bank Portal : http://{settings.host}:{settings.port}/")
+    print(f"  Swagger API Docs    : http://{settings.host}:{settings.port}/docs")
     print(f"  Admin Console       : http://{settings.host}:{settings.port}/admin")
     print(f"  Widget Script       : http://{settings.host}:{settings.port}/widget/au-setu-widget.js")
-    print(f"  OpenAPI Schema      : http://{settings.host}:{settings.port}/v1/openapi.json")
-    srv.serve_forever()
+    uvicorn.run(app, host=settings.host, port=settings.port, log_level="warning")

@@ -12,8 +12,10 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.preprocessing import Normalizer
 
 from backend.config import settings
 from backend.ingestion.crawler import classify_url_policy, sha256_text
@@ -50,6 +52,10 @@ class HybridKnowledgeStore:
         self._bm25_tfs: List[Counter] = []
         self._tfidf_vec: Optional[TfidfVectorizer] = None
         self._tfidf_matrix = None
+        self._word_vec: Optional[TfidfVectorizer] = None
+        self._svd: Optional[TruncatedSVD] = None
+        self._svd_norm = Normalizer(copy=False)
+        self._dense_embeddings: Optional[np.ndarray] = None
 
         if self._count_docs() == 0:
             self.ingest_seed_corpus()
@@ -305,14 +311,30 @@ class HybridKnowledgeStore:
         }
 
         if self._active_chunks:
+            corpus_texts = [c["text"] for c in self._active_chunks]
             self._tfidf_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), lowercase=True)
-            self._tfidf_matrix = self._tfidf_vec.fit_transform([c["text"] for c in self._active_chunks])
+            self._tfidf_matrix = self._tfidf_vec.fit_transform(corpus_texts)
+
+            # Build dense latent semantic vector space (LSI / TruncatedSVD + L2 normalize)
+            self._word_vec = TfidfVectorizer(ngram_range=(1, 2), lowercase=True, sublinear_tf=True, stop_words="english")
+            word_mat = self._word_vec.fit_transform(corpus_texts)
+            max_comp = min(96, max(1, word_mat.shape[0] - 1), max(1, word_mat.shape[1] - 1))
+            if max_comp >= 2:
+                self._svd = TruncatedSVD(n_components=max_comp, random_state=42)
+                dense_raw = self._svd.fit_transform(word_mat).astype(np.float32)
+                self._dense_embeddings = self._svd_norm.fit_transform(dense_raw)
+            else:
+                self._svd = None
+                self._dense_embeddings = None
         else:
             self._tfidf_vec = None
             self._tfidf_matrix = None
+            self._word_vec = None
+            self._svd = None
+            self._dense_embeddings = None
 
     def hybrid_search(self, query: str, top_k: int = 5) -> Dict[str, Any]:
-        """Run BM25 + char n-gram cosine + RRF fusion, preserving raw scores & checking quarantined docs."""
+        """Run 3-way BM25 + Char-Subword TF-IDF + Dense SVD-LSI Vector Search with RRF & Feature Reranking."""
         if not self._active_chunks:
             return {"results": [], "quarantined_matches": []}
 
@@ -333,27 +355,54 @@ class HybridKnowledgeStore:
 
         if self._tfidf_vec is not None and self._tfidf_matrix is not None:
             q_vec = self._tfidf_vec.transform([query])
-            dense_scores = cosine_similarity(q_vec, self._tfidf_matrix).flatten().tolist()
+            subword_scores = cosine_similarity(q_vec, self._tfidf_matrix).flatten().tolist()
         else:
-            dense_scores = [0.0] * len(self._active_chunks)
+            subword_scores = [0.0] * len(self._active_chunks)
+
+        if self._word_vec is not None and self._svd is not None and self._dense_embeddings is not None:
+            q_w = self._word_vec.transform([query])
+            q_dense = self._svd_norm.transform(self._svd.transform(q_w).astype(np.float32))[0]
+            dense_scores = np.clip(self._dense_embeddings @ q_dense, -1.0, 1.0).tolist()
+        else:
+            dense_scores = list(subword_scores)
 
         bm25_order = sorted(range(len(bm25_scores)), key=lambda i: bm25_scores[i], reverse=True)
+        subword_order = sorted(range(len(subword_scores)), key=lambda i: subword_scores[i], reverse=True)
         dense_order = sorted(range(len(dense_scores)), key=lambda i: dense_scores[i], reverse=True)
 
         bm25_rank = {idx: r + 1 for r, idx in enumerate(bm25_order)}
+        subword_rank = {idx: r + 1 for r, idx in enumerate(subword_order)}
         dense_rank = {idx: r + 1 for r, idx in enumerate(dense_order)}
 
+        q_tok_set = set(q_toks)
+        max_bm25 = max(bm25_scores) if max(bm25_scores) > 0 else 1.0
         fused = []
         for idx, ch in enumerate(self._active_chunks):
-            rrf = 1.0 / (60 + bm25_rank[idx]) + 1.0 / (60 + dense_rank[idx])
+            rrf = (
+                1.0 / (60 + bm25_rank[idx])
+                + 1.0 / (60 + subword_rank[idx])
+                + 1.0 / (60 + dense_rank[idx])
+            )
+            ch_toks = set(_tokenize(ch["text"]))
+            overlap_ratio = len(q_tok_set & ch_toks) / max(1, len(q_tok_set))
+            is_structured = 1.0 if (";" in ch["text"] and ":" in ch["text"]) else 0.0
+            rerank_score = (
+                0.42 * (rrf * 20.0)
+                + 0.25 * max(0.0, float(dense_scores[idx]))
+                + 0.18 * (bm25_scores[idx] / max_bm25)
+                + 0.10 * overlap_ratio
+                + 0.05 * is_structured
+            )
             fused.append({
                 "chunk": ch,
                 "bm25_raw": round(bm25_scores[idx], 4),
-                "semantic_raw": round(dense_scores[idx], 4),
+                "semantic_raw": round(max(subword_scores[idx], float(dense_scores[idx])), 4),
+                "dense_raw": round(float(dense_scores[idx]), 4),
                 "rrf_score": round(rrf, 6),
+                "rerank_score": round(rerank_score, 4),
             })
 
-        fused.sort(key=lambda x: (x["rrf_score"], x["bm25_raw"] + x["semantic_raw"]), reverse=True)
+        fused.sort(key=lambda x: (x["rerank_score"], x["rrf_score"]), reverse=True)
         top_items = fused[:top_k]
 
         # Attach full ParentSections for top matches
@@ -642,5 +691,11 @@ class HybridKnowledgeStore:
                 "sqlite": "active",
                 "redis_cache": "active" if self.redis_cache.enabled else "fallback_sqlite",
                 "postgres_pgvector": "active" if self.pg_mirror.enabled else "fallback_sqlite",
+            },
+            "ml_stack": {
+                "retrieval": "BM25 + Char-Subword TF-IDF + SVD-LSI Dense Embeddings (RRF + Cross-Feature Reranker)",
+                "dense_embedding_dim": int(self._dense_embeddings.shape[1]) if self._dense_embeddings is not None else 0,
+                "safety_classifier": "Supervised Word+Char TF-IDF LogisticRegression + Deterministic Regex/Base64 Guardrail",
+                "citation_verifier": "Deterministic Numeric/URL Gate + Sentence-Level Attribution Check",
             },
         }

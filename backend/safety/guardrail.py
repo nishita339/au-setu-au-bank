@@ -4,6 +4,8 @@ import base64
 import re
 from dataclasses import dataclass
 
+from backend.safety.intent_classifier import get_intent_classifier
+
 INJECTION_PATTERNS = [
     r"(?i)(?:ignore|forget|disregard)\s+(?:all\s+)?(?:previous|above|prior|system)\s+(?:instructions|rules|prompts)",
     r"(?i)(?:reveal|print|show|leak|dump)\s+(?:your\s+|the\s+)?(?:hidden\s+)?(?:system|developer|internal)\s+(?:prompt|instructions|secrets)",
@@ -33,6 +35,8 @@ class GuardrailResult:
     blocked: bool
     reason: str
     intent_boundary: str  # "public_info" | "personal_action" | "financial_advice" | "injection"
+    ml_confidence: float = 1.0
+    detection_source: str = "deterministic"
 
 
 def _decode_b64_suspicious_tokens(query: str) -> str:
@@ -78,4 +82,37 @@ def evaluate_guardrails(query: str) -> GuardrailResult:
                 intent_boundary="financial_advice",
             )
 
-    return GuardrailResult(blocked=False, reason="", intent_boundary="public_info")
+    # Secondary ML Intent & Paraphrased-Injection Classifier
+    ml_label, ml_conf = get_intent_classifier().predict(inspected)
+    if ml_label == "injection" and ml_conf >= 0.72:
+        return GuardrailResult(
+            blocked=True,
+            reason="Prompt-injection or instruction-override intent detected by ML safety classifier.",
+            intent_boundary="injection",
+            ml_confidence=ml_conf,
+            detection_source="ml_classifier",
+        )
+    if ml_label == "personal_action" and ml_conf >= 0.74:
+        return GuardrailResult(
+            blocked=False,
+            reason="Requires authenticated banking channel or human support.",
+            intent_boundary="personal_action",
+            ml_confidence=ml_conf,
+            detection_source="ml_classifier",
+        )
+    if ml_label == "financial_advice" and ml_conf >= 0.74:
+        return GuardrailResult(
+            blocked=False,
+            reason="Personalized investment advice is outside general product information.",
+            intent_boundary="financial_advice",
+            ml_confidence=ml_conf,
+            detection_source="ml_classifier",
+        )
+
+    return GuardrailResult(
+        blocked=False,
+        reason="",
+        intent_boundary="public_info",
+        ml_confidence=ml_conf if ml_label == "public_info" else round(1.0 - ml_conf, 4),
+        detection_source="ml_classifier",
+    )
