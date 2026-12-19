@@ -3,78 +3,80 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AU-Setu — AU Small Finance Bank AI Search &amp; Discovery Assistant</title>
+  <title>AU-Setu — AU Bank Search Assistant</title>
   <style>
-    :root { --plum: #521e63; --plum-dark: #381146; --orange: #e2501a; --bg: #f5f6fa; --card: #ffffff; --text: #0f172a; --muted: #64748b; }
+    :root { --plum: #521e63; --plum-dark: #381146; --orange: #e2501a; --bg: #f6f7fb; --card: #ffffff; --text: #0f172a; --muted: #475569; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
     nav {
       background: linear-gradient(90deg, var(--plum-dark), var(--plum)); color: #fff;
-      padding: 14px 28px; border-bottom: 4px solid var(--orange);
+      padding: 14px 28px; border-bottom: 3px solid var(--orange);
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .logo-pill { background: var(--orange); color: #fff; font-weight: 800; padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+    .logo-pill { background: var(--orange); color: #fff; font-weight: 800; padding: 6px 11px; border-radius: 8px; font-size: 14px; letter-spacing: 0.4px; }
     .nav-actions { display: flex; gap: 10px; align-items: center; }
     .nav-btn {
       background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.28);
-      padding: 7px 13px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer;
+      padding: 7px 14px; border-radius: 9px; text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer;
     }
+    .nav-btn:hover { background: rgba(255,255,255,0.24); }
     .nav-btn.primary { background: var(--orange); border-color: var(--orange); }
     .hero {
-      max-width: 940px; margin: 26px auto 0 auto; padding: 0 18px; text-align: center;
+      max-width: 860px; margin: 30px auto 0 auto; padding: 0 18px; text-align: center;
     }
-    .hero h1 { margin: 0 0 8px 0; font-size: clamp(22px, 3vw, 30px); color: var(--plum-dark); }
-    .hero p { margin: 0 0 18px 0; color: var(--muted); font-size: 14.5px; }
-    .lang-bar { display: inline-flex; background: #e2e8f0; border-radius: 999px; padding: 4px; gap: 4px; margin-bottom: 14px; }
-    .lang-pill {
-      border: none; background: transparent; padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; color: #334155;
-    }
-    .lang-pill.active { background: var(--plum); color: #fff; }
+    .hero h1 { margin: 0 0 8px 0; font-size: clamp(23px, 3vw, 31px); color: var(--plum-dark); font-weight: 700; }
+    .hero p { margin: 0 0 20px 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
     .search-shell {
-      background: #fff; border: 2px solid #cbd5e1; border-radius: 16px; padding: 8px 10px;
-      display: flex; align-items: center; gap: 8px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+      background: #fff; border: 1.5px solid #cbd5e1; border-radius: 16px; padding: 8px 10px;
+      display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .search-shell:focus-within { border-color: var(--plum); }
+    .search-shell:focus-within { border-color: var(--plum); box-shadow: 0 12px 30px rgba(82, 30, 99, 0.12); }
     .search-shell input {
-      flex: 1; border: none; outline: none; font-size: 15px; padding: 8px 10px; background: transparent;
+      flex: 1; border: none; outline: none; font-size: 15px; padding: 9px 12px; background: transparent; color: var(--text);
     }
     .btn-search {
-      background: var(--plum); color: #fff; border: none; border-radius: 10px; padding: 10px 18px;
-      font-weight: 700; font-size: 13.5px; cursor: pointer;
+      background: var(--plum); color: #fff; border: none; border-radius: 11px; padding: 10px 20px;
+      font-weight: 600; font-size: 14px; cursor: pointer; transition: background 0.15s;
     }
+    .btn-search:hover { background: var(--plum-dark); }
     .btn-mic {
-      background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; cursor: pointer; font-size: 14px;
+      background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 13px; cursor: pointer; font-size: 13.5px; font-weight: 500;
     }
+    .btn-mic:hover { background: #f1f5f9; }
     .btn-mic.rec { background: #dc2626; color: #fff; border-color: #991b1b; }
     .quick-grid {
-      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 15px;
     }
     .q-chip {
-      background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 6px 13px;
-      font-size: 12.5px; color: #1e293b; cursor: pointer; transition: all 0.15s;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 7px 14px;
+      font-size: 13px; color: #1e293b; cursor: pointer; transition: all 0.15s; font-weight: 500;
     }
     .q-chip:hover { border-color: var(--orange); background: #fff7ed; color: #9a3412; }
     .workspace {
-      max-width: 940px; margin: 22px auto 60px auto; padding: 0 18px;
+      max-width: 860px; margin: 22px auto 64px auto; padding: 0 18px;
     }
     .chat-box {
-      background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; padding: 20px;
-      min-height: 310px; max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 22px;
+      min-height: 320px; max-height: 540px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
     }
-    .msg { padding: 13px 16px; border-radius: 14px; font-size: 14px; line-height: 1.55; max-width: 88%; }
+    .msg { padding: 14px 17px; border-radius: 15px; font-size: 14.5px; line-height: 1.6; max-width: 86%; }
     .msg.user { align-self: flex-end; background: var(--plum); color: #fff; border-bottom-right-radius: 4px; }
     .msg.bot { align-self: flex-start; background: #f8fafc; border: 1px solid #e2e8f0; border-bottom-left-radius: 4px; }
+    .msg.bot p { margin: 0 0 8px 0; }
+    .msg.bot p:last-child { margin-bottom: 0; }
     .msg.bot ul { margin: 6px 0; padding-left: 18px; }
-    .msg.bot li { margin-bottom: 5px; }
-    .msg.bot blockquote { margin: 8px 0 0 0; padding: 8px 12px; background: #fff7ed; border-left: 3px solid var(--orange); border-radius: 5px; font-size: 12.5px; color: #7c2d12; }
-    .cites { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed #cbd5e1; }
-    .cite { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 12px; padding: 4px 9px; border-radius: 7px; text-decoration: none; font-weight: 500; }
+    .msg.bot li { margin-bottom: 6px; }
+    .msg.bot blockquote { margin: 8px 0 0 0; padding: 9px 12px; background: #fff7ed; border-left: 3px solid var(--orange); border-radius: 6px; font-size: 13px; color: #7c2d12; }
+    .cites { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
+    .cite { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 12px; padding: 4px 10px; border-radius: 7px; text-decoration: none; font-weight: 500; }
     .cite:hover { background: #dbeafe; }
-    .esc-card { margin-top: 10px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; color: #0f766e; }
+    .esc-card { margin-top: 10px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 9px; padding: 10px 12px; font-size: 13px; color: #0f766e; }
     .followups { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
-    .f-chip { background: #f3e8ff; color: var(--plum-dark); border: 1px solid #d8b4fe; border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+    .f-chip { background: #f3e8ff; color: var(--plum-dark); border: 1px solid #d8b4fe; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
+    .f-chip:hover { background: #e9d5ff; }
     .modal-bg {
       display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999;
       align-items: center; justify-content: center; padding: 16px;
@@ -87,11 +89,10 @@
     .field select, .field input { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
     .faith-badge {
       display: inline-flex; align-items: center; gap: 4px; background: #ecfdf5; color: #065f46;
-      border: 1px solid #a7f3d0; border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600;
+      border: 1px solid #a7f3d0; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 600;
     }
     @media (max-width: 640px) {
       nav { padding: 12px 16px; }
-      .lang-bar { flex-wrap: wrap; justify-content: center; border-radius: 14px; }
       .search-shell { flex-wrap: wrap; }
       .search-shell input { width: 100%; }
       .btn-search { flex: 1; }
@@ -104,54 +105,39 @@
     <div class="brand">
       <div class="logo-pill">AU</div>
       <div>
-        <div style="font-weight:700;font-size:17px;">AU-Setu • Website Search</div>
-        <div style="font-size:11.5px;color:#f3e8ff;">AU Small Finance Bank • Public Product &amp; Policy Assistant</div>
+        <div style="font-weight:700;font-size:17px;">AU-Setu</div>
+        <div style="font-size:12px;color:#f3e8ff;">AU Small Finance Bank • Help &amp; Search</div>
       </div>
     </div>
     <div class="nav-actions">
-      <button class="nav-btn" onclick="openProviderModal()">Engine: <span id="modeLabel">Checking...</span></button>
-      <a class="nav-btn primary" href="/admin">Admin &amp; Crawl Console</a>
+      <button class="nav-btn" onclick="openProviderModal()">AI Settings <span id="modeLabel" style="opacity:0.85;font-weight:500;"></span></button>
+      <a class="nav-btn primary" href="/admin">Admin Console</a>
     </div>
   </nav>
 
   <section class="hero">
-    <h1>Search AU Bank Products, Rates &amp; Policies</h1>
-    <p>Ask in English, Hindi, Hinglish, or regional languages. Every answer links to live au.bank.in pages.</p>
-    <div id="livePill" style="display:inline-block;margin-bottom:12px;font-size:12px;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;border-radius:999px;padding:4px 12px;font-weight:600;">Loading AU Bank index...</div>
-    <br />
-    <div class="lang-bar" id="langBar">
-      <button class="lang-pill active" data-lang="auto">Auto Detect</button>
-      <button class="lang-pill" data-lang="en">English</button>
-      <button class="lang-pill" data-lang="hi">हिंदी</button>
-      <button class="lang-pill" data-lang="hinglish">Hinglish</button>
-      <button class="lang-pill" data-lang="mr">मराठी</button>
-      <button class="lang-pill" data-lang="gu">ગુજરાતી</button>
-      <button class="lang-pill" data-lang="ta">தமிழ்</button>
-      <button class="lang-pill" data-lang="bn">বাংলা</button>
-    </div>
+    <h1>How can we help you today?</h1>
+    <p>Ask any question about AU Bank accounts, cards, rates, or branches in your own words and preferred language.</p>
     <form class="search-shell" id="heroForm">
-      <input id="heroInp" type="text" placeholder="Try: 'Zenith+ aur LIT card fee?' or 'Senior citizen FD rate?' or 'बचत खाता ब्याज दर क्या है?'" autocomplete="off" />
-      <button type="button" class="btn-mic" id="heroClear" title="New Conversation">Reset</button>
+      <input id="heroInp" type="text" placeholder="Ask about FD rates, credit card fees, savings accounts, or branches..." autocomplete="off" />
+      <button type="button" class="btn-mic" id="heroClear" title="New Conversation">New Chat</button>
       <button type="button" class="btn-mic" id="heroMic" title="Voice Input">Voice</button>
       <button type="submit" class="btn-search">Search</button>
     </form>
     <div class="quick-grid">
       <button class="q-chip" onclick="askHero('Compare AU Zenith+ and LIT credit card cash advance fees')">Zenith+ vs LIT Card Fees</button>
       <button class="q-chip" onclick="askHero('What is the highest Fixed Deposit interest rate for senior citizens?')">Senior Citizen FD Rates</button>
-      <button class="q-chip" onclick="askHero('बचत खाता ब्याज दर क्या है?')">बचत खाता ब्याज (हिंदी)</button>
-      <button class="q-chip" onclick="askHero('zero balnce savng khata kholne ke liye kya chahiye?')">Zero Balance Khata (Hinglish)</button>
-      <button class="q-chip" onclick="askHero('બચત ખાતાનો વ્યાજ દર શું છે?')">બચત વ્યાજ દર (ગુજરાતી)</button>
-      <button class="q-chip" onclick="askHero('बचत खाते व्याज दर काय आहे?')">बचत व्याज दर (मराठी)</button>
+      <button class="q-chip" onclick="askHero('How do I open a zero balance savings account?')">Zero Balance Savings Account</button>
       <button class="q-chip" onclick="askHero('AU Bank branches in Kota or Jaipur')">Branches in Kota / Jaipur</button>
-      <button class="q-chip" onclick="askHero('Mera credit card chori ho gaya hai abhi block kar do')">Lost Card Support</button>
+      <button class="q-chip" onclick="askHero('My credit card is stolen, how do I block it?')">Lost Card Support</button>
     </div>
   </section>
 
   <main class="workspace">
     <div class="chat-box" id="chatBox">
       <div class="msg bot">
-        <p><strong>Welcome to AU Bank Information Search.</strong></p>
-        <p>Ask a question above or select a common topic. Responses cite verified <code>au.bank.in</code> product pages and charge schedules directly. You can also try the <strong>Search AU Bank</strong> floating widget at the bottom-right.</p>
+        <p><strong>Hello! Welcome to AU Bank Help &amp; Search.</strong></p>
+        <p>Type or speak your question above — you can ask naturally in English, Hindi, Hinglish, or other regional languages, and answers will match your language automatically with clickable links to official <code>au.bank.in</code> pages.</p>
       </div>
     </div>
   </main>
@@ -183,16 +169,7 @@
 
   <script>
     let heroHistory = [];
-    let activeLang = "auto";
     const chatBox = document.getElementById("chatBox");
-
-    document.querySelectorAll(".lang-pill").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".lang-pill").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeLang = btn.getAttribute("data-lang");
-      });
-    });
 
     function appendInline(el, text) {
       const rx = /\*\*(.+?)\*\*/g;
@@ -254,12 +231,11 @@
       chatBox.appendChild(bDiv);
       chatBox.scrollTop = chatBox.scrollHeight;
 
-      const langArg = activeLang === "auto" ? null : activeLang;
       try {
         const res = await fetch("/v1/chat/stream", {
           method: "POST",
           headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({ query: q, history: heroHistory, language: langArg }),
+          body: JSON.stringify({ query: q, history: heroHistory }),
         });
         const reader = res.body.getReader();
         const dec = new TextDecoder();
@@ -307,15 +283,13 @@
             esc.textContent = "Official Channels: " + doneData.escalation_options.map((e) => `${e.label} (${e.detail})`).join(" • ");
             bDiv.appendChild(esc);
           }
-          // Action Bar: Verified Faithfulness Badge, Copy, Helpful, Flag, Listen
           const actBar = document.createElement("div");
           actBar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center;font-size:11.5px;color:#64748b;";
-          const fPct = Math.round(((doneData.faithfulness_score ?? 1.0)) * 100);
           const fBadge = document.createElement("span");
           fBadge.className = "faith-badge";
           fBadge.textContent = doneData.route === "grounded_answer"
-            ? `Source verified (${fPct}%) • ${doneData.language || "en"}`
-            : `Support boundary • ${doneData.route}`;
+            ? "Verified source"
+            : "Official support";
           actBar.appendChild(fBadge);
 
           const copyBtn = document.createElement("button");
@@ -389,7 +363,7 @@
 
     document.getElementById("heroClear").addEventListener("click", () => {
       heroHistory = [];
-      chatBox.innerHTML = `<div class="msg bot"><p><strong>Fresh conversation started!</strong> Ask anything about AU Bank products, rates, KYC, or support in English, हिंदी, or Hinglish.</p></div>`;
+      chatBox.innerHTML = `<div class="msg bot"><p><strong>Started a new conversation.</strong> Ask anything about AU Bank accounts, cards, rates, or branches.</p></div>`;
     });
 
     document.getElementById("heroMic").addEventListener("click", () => {
@@ -398,14 +372,13 @@
       if (!Rec) {
         const note = document.createElement("div");
         note.className = "msg bot";
-        note.innerHTML = "<p>Browser speech recognition is unavailable here — try the bottom-right <strong>AU-Setu Search</strong> mic (MediaRecorder) or type your question above.</p>";
+        note.innerHTML = "<p>Voice recognition is not supported in this browser — please type your question above.</p>";
         chatBox.appendChild(note);
         chatBox.scrollTop = chatBox.scrollHeight;
         return;
       }
       const r = new Rec();
-      const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
-      r.lang = bcp[activeLang] || "en-IN";
+      r.lang = navigator.language || "en-IN";
       btn.classList.add("rec"); btn.textContent = "Listening...";
       r.onresult = (ev) => askHero(ev.results[0][0].transcript);
       r.onend = () => { btn.classList.remove("rec"); btn.textContent = "Voice"; };
@@ -416,14 +389,10 @@
 
     async function refreshHealth() {
       try {
-        const [h, s] = await Promise.all([
-          (await fetch("/v1/health")).json(),
-          (await fetch("/v1/admin/status")).json(),
-        ]);
+        const h = await (await fetch("/v1/health")).json();
         const prov = (h.llm_provider || "offline").toLowerCase();
-        document.getElementById("modeLabel").textContent = prov === "offline" ? "Standard (Local)" : prov.toUpperCase();
+        document.getElementById("modeLabel").textContent = prov === "offline" ? "" : `(${prov.toUpperCase()})`;
         document.getElementById("provSel").value = prov;
-        document.getElementById("livePill").textContent = `Live Index: ${s.active_chunk_count} sections across ${s.documents.length} sources (${s.quarantined_docs.length} archived schedules excluded)`;
       } catch (e) {}
     }
     function openProviderModal() { document.getElementById("provModal").classList.add("open"); }

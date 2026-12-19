@@ -8,7 +8,6 @@
       this.history = [];
       this.isOpen = false;
       this.isRecording = false;
-      this.selectedLang = "auto";
       this._mediaRecorder = null;
       this.apiBase = this.getAttribute("api-base") ?? (window.AU_SETU_API || "");
       this.brandColor = this.getAttribute("brand-color") || "#521E63";
@@ -47,11 +46,6 @@
         .title { font-weight: 700; font-size: 14.5px; letter-spacing: 0.2px; }
         .sub { font-size: 11px; color: #f3e8ff; margin-top: 2px; opacity: 0.92; }
         .hdr-actions { display: flex; align-items: center; gap: 6px; }
-        .lang-sel {
-          background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.3);
-          border-radius: 6px; font-size: 11px; padding: 3px 6px; cursor: pointer;
-        }
-        .lang-sel option { color: #0f172a; background: #fff; }
         .icon-btn {
           background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 6px;
           padding: 4px 8px; cursor: pointer; font-size: 12px; font-weight: 600;
@@ -104,16 +98,6 @@
               <div class="sub">au.bank.in • Public Info</div>
             </div>
             <div class="hdr-actions">
-              <select class="lang-sel" id="langSel" aria-label="Response Language">
-                <option value="auto">Auto Lang</option>
-                <option value="en">English</option>
-                <option value="hinglish">Hinglish</option>
-                <option value="hi">हिंदी</option>
-                <option value="mr">मराठी</option>
-                <option value="gu">ગુજરાતી</option>
-                <option value="ta">தமிழ்</option>
-                <option value="bn">বাংলা</option>
-              </select>
               <button class="icon-btn" id="resetBtn" title="New Conversation" aria-label="Reset Chat">↺</button>
               <button class="icon-btn" id="closeBtn" title="Close" aria-label="Close Assistant">✕</button>
             </div>
@@ -121,17 +105,17 @@
           <div class="msgs" id="msgs" aria-live="polite">
             <div class="bubble bot">
               <p><strong>Hello, how can we help?</strong></p>
-              <p>Ask in <strong>English, हिंदी, or Hinglish</strong> about Fixed Deposit rates, Credit Card fees (Zenith+, LIT), Zero Balance Savings, Video KYC, or Branches.</p>
+              <p>Ask any question about AU Bank Fixed Deposits, Credit Cards (Zenith+, LIT), Savings Accounts, KYC, or Branches in your preferred language.</p>
             </div>
           </div>
           <div class="chips" id="chips" aria-label="Suggested banking questions">
-            <button class="chip" type="button" data-q="Zenith+ aur LIT card mein cash withdrawal fee kitna hai?">Zenith+ vs LIT Fee</button>
+            <button class="chip" type="button" data-q="Compare AU Zenith+ and LIT credit card cash advance fees">Zenith+ vs LIT Fee</button>
             <button class="chip" type="button" data-q="What is the highest Fixed Deposit interest rate for senior citizens?">Senior Citizen FD</button>
-            <button class="chip" type="button" data-q="बचत खाता ब्याज दर क्या है?">बचत खाता ब्याज (HI)</button>
+            <button class="chip" type="button" data-q="What is the AU Savings Account interest rate?">Savings Interest Rate</button>
             <button class="chip" type="button" data-q="Documents required to open Digital Savings Account?">Video KYC Docs</button>
           </div>
           <form class="input-bar" id="form">
-            <input id="inp" type="text" aria-label="Ask AU Bank search question" placeholder="Ask in English, हिंदी, or Hinglish..." autocomplete="off" />
+            <input id="inp" type="text" aria-label="Ask AU Bank search question" placeholder="Ask any AU Bank question..." autocomplete="off" />
             <button type="button" class="btn mic" id="micBtn" aria-label="Toggle Voice Input" title="Voice Input">Voice</button>
             <button type="submit" class="btn">Send</button>
           </form>
@@ -154,10 +138,7 @@
       $("closeBtn").addEventListener("click", () => togglePanel(false));
       $("resetBtn").addEventListener("click", () => {
         this.history = [];
-        $("msgs").innerHTML = `<div class="bubble bot"><p>Started a fresh chat! Ask me anything from <strong>au.bank.in</strong> in English, हिंदी, or Hinglish.</p></div>`;
-      });
-      $("langSel").addEventListener("change", (e) => {
-        this.selectedLang = e.target.value;
+        $("msgs").innerHTML = `<div class="bubble bot"><p>Started a new conversation. Ask any question from <strong>au.bank.in</strong> in your preferred language.</p></div>`;
       });
       this.shadowRoot.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && this.isOpen) togglePanel(false);
@@ -256,8 +237,7 @@
       const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (Rec) {
         const rec = new Rec();
-        const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
-        rec.lang = bcp[this.selectedLang] || "en-IN";
+        rec.lang = navigator.language || "en-IN";
         micBtn.classList.add("recording");
         micBtn.textContent = "Listening";
         rec.onresult = (ev) => {
@@ -302,15 +282,14 @@
     async sendAudioClip(dataUrl, mimeType) {
       this.appendUser("[Voice Audio Clip]");
       try {
-        const langArg = this.selectedLang === "auto" ? null : this.selectedLang;
         const res = await fetch(`${this.apiBase}/v1/voice`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ audio_base64: dataUrl, mime_type: mimeType || "audio/webm", history: this.history, language: langArg }),
+          body: JSON.stringify({ audio_base64: dataUrl, mime_type: mimeType || "audio/webm", history: this.history }),
         });
         const data = await res.json();
         if (!res.ok) {
-          this.appendBot({ answer: "Audio upload requires GROQ_API_KEY, or use Chrome Web Speech API / typing.", route: "info" });
+          this.appendBot({ answer: "Voice audio transcription requires GROQ_API_KEY, or use browser voice / typing.", route: "info" });
           return;
         }
         this.history.push({ role: "user", content: data.transcript || "[voice]" });
@@ -323,9 +302,8 @@
 
     async sendQuery(query, isVoice = false) {
       this.appendUser(query);
-      const langArg = this.selectedLang === "auto" ? null : this.selectedLang;
       if (isVoice) {
-        return this._sendJsonFallback("/v1/voice", { transcript: query, history: this.history, language: langArg }, query, true);
+        return this._sendJsonFallback("/v1/voice", { transcript: query, history: this.history }, query, true);
       }
 
       const msgs = this.shadowRoot.getElementById("msgs");
@@ -344,12 +322,12 @@
         const res = await fetch(`${this.apiBase}/v1/chat/stream`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: query, history: this.history, language: langArg }),
+          body: JSON.stringify({ query: query, history: this.history }),
         });
         const ctype = (res.headers.get("content-type") || "").toLowerCase();
         if (!res.ok || !res.body || !ctype.includes("text/event-stream")) {
           bubble.remove();
-          return this._sendJsonFallback("/v1/chat", { query: query, history: this.history, language: langArg }, query, false);
+          return this._sendJsonFallback("/v1/chat", { query: query, history: this.history }, query, false);
         }
 
         const reader = res.body.getReader();
@@ -394,7 +372,7 @@
         }
       } catch (err) {
         bubble.remove();
-        return this._sendJsonFallback("/v1/chat", { query: query, history: this.history, language: langArg }, query, false);
+        return this._sendJsonFallback("/v1/chat", { query: query, history: this.history }, query, false);
       }
     }
 
@@ -456,12 +434,8 @@
         const meta = document.createElement("div");
         meta.className = "meta";
         const badge = document.createElement("span");
-        const langNames = { hi: "हिंदी", mr: "मराठी", gu: "ગુજરાતી", ta: "தமிழ்", bn: "বাংলা", hinglish: "Hinglish", en: "English" };
         const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
-        const langLabel = langNames[data.language] || "English";
-        const fPct = Math.round(((data.faithfulness_score ?? 1.0)) * 100);
-        const faithText = data.route === "grounded_answer" ? `Verified ${fPct}%` : data.route;
-        badge.textContent = `${faithText} • ${langLabel}${data.cache_hit && data.cache_hit !== "none" ? " • Cached" : ""}`;
+        badge.textContent = data.route === "grounded_answer" ? "Verified from au.bank.in" : "Official Support";
         meta.appendChild(badge);
         if ("speechSynthesis" in window) {
           const spk = document.createElement("button");
