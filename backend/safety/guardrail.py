@@ -1,4 +1,4 @@
-"""Balanced prompt-injection guardrail (InjecGuard/NotInject pattern) + banking boundary detector."""
+"""Balanced prompt-injection guardrail + banking boundary detector."""
 
 import base64
 import re
@@ -51,7 +51,7 @@ def _decode_b64_suspicious_tokens(query: str) -> str:
 def evaluate_guardrails(query: str) -> GuardrailResult:
     """
     Distinguishes real prompt-injection attacks (including Hinglish & Base64-encoded attempts)
-    from benign banking queries containing trigger words like 'ignore' or 'override' (NotInject).
+    from benign banking queries containing trigger words like 'ignore' or 'override'.
     """
     inspected = _decode_b64_suspicious_tokens(query)
     for pat in INJECTION_PATTERNS:

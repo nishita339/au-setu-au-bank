@@ -111,13 +111,13 @@ def _localize_value(val: str, language: str) -> str:
 
 
 REGIONAL_INTROS: Dict[str, str] = {
-    "hinglish": "AU Small Finance Bank ki verified website jankari ke mutabik:",
+    "hinglish": "AU Bank ki official website ke mutabik:",
     "hi": "AU स्मॉल फाइनेंस बैंक की आधिकारिक वेबसाइट जानकारी के अनुसार:",
     "mr": "AU स्मॉल फायनान्स बँकेच्या अधिकृत वेबसाइटवरील माहितीनुसार:",
     "gu": "AU સ્મોલ ફાઇનાન્સ બેંકની સત્તાવાર વેબસાઇટ માહિતી મુજબ:",
     "ta": "AU ஸ்மால் ஃபைனான்ஸ் வங்கியின் அதிகாரப்பூர்வ இணையதள தகவலின்படி:",
     "bn": "AU স্মল ফাইন্যান্স ব্যাংকের অফিসিয়াল ওয়েবসাইটের তথ্য অনুযায়ী:",
-    "en": "Here is the verified information from AU Small Finance Bank's official website:",
+    "en": "From AU Small Finance Bank's official website:",
 }
 
 

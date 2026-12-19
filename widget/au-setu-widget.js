@@ -100,8 +100,8 @@
         <div class="panel" id="panel" role="dialog" aria-modal="false" aria-label="AU-Setu Conversational Search">
           <div class="header">
             <div>
-              <div class="title">AU-Setu AI Assistant</div>
-              <div class="sub">Official au.bank.in • Info Only</div>
+              <div class="title">AU Bank Search</div>
+              <div class="sub">au.bank.in • Public Info</div>
             </div>
             <div class="hdr-actions">
               <select class="lang-sel" id="langSel" aria-label="Response Language">
@@ -120,8 +120,8 @@
           </div>
           <div class="msgs" id="msgs" aria-live="polite">
             <div class="bubble bot">
-              <p><strong>Namaste!</strong> Welcome to AU Bank AI Search.</p>
-              <p>Ask me in <strong>English, हिंदी, or Hinglish</strong> about Fixed Deposit rates, Credit Card fees (Zenith+, LIT), Zero Balance Savings, Video KYC, or Branches.</p>
+              <p><strong>Hello, how can we help?</strong></p>
+              <p>Ask in <strong>English, हिंदी, or Hinglish</strong> about Fixed Deposit rates, Credit Card fees (Zenith+, LIT), Zero Balance Savings, Video KYC, or Branches.</p>
             </div>
           </div>
           <div class="chips" id="chips" aria-label="Suggested banking questions">
@@ -132,11 +132,11 @@
           </div>
           <form class="input-bar" id="form">
             <input id="inp" type="text" aria-label="Ask AU Bank search question" placeholder="Ask in English, हिंदी, or Hinglish..." autocomplete="off" />
-            <button type="button" class="btn mic" id="micBtn" aria-label="Toggle Voice Input" title="Voice Input">🎙</button>
+            <button type="button" class="btn mic" id="micBtn" aria-label="Toggle Voice Input" title="Voice Input">Voice</button>
             <button type="submit" class="btn">Send</button>
           </form>
         </div>
-        <button class="fab" id="fab" aria-expanded="false" aria-controls="panel">💬 AU-Setu Search</button>
+        <button class="fab" id="fab" aria-expanded="false" aria-controls="panel">Search AU Bank</button>
       `;
     }
 
@@ -266,7 +266,7 @@
         };
         rec.onend = () => {
           micBtn.classList.remove("recording");
-          micBtn.textContent = "🎙";
+          micBtn.textContent = "Voice";
         };
         rec.start();
         return;
@@ -285,7 +285,7 @@
           recorder.onstop = async () => {
             this.isRecording = false;
             micBtn.classList.remove("recording");
-            micBtn.textContent = "🎙";
+            micBtn.textContent = "Voice";
             stream.getTracks().forEach((t) => t.stop());
             const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
             const reader = new FileReader();
@@ -460,14 +460,14 @@
         const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
         const langLabel = langNames[data.language] || "English";
         const fPct = Math.round(((data.faithfulness_score ?? 1.0)) * 100);
-        const faithText = data.route === "grounded_answer" ? `${fPct}% Grounded` : data.route;
-        badge.textContent = `✓ ${faithText} • ${langLabel}${data.cache_hit && data.cache_hit !== "none" ? " • Instant" : ""}`;
+        const faithText = data.route === "grounded_answer" ? `Verified ${fPct}%` : data.route;
+        badge.textContent = `${faithText} • ${langLabel}${data.cache_hit && data.cache_hit !== "none" ? " • Cached" : ""}`;
         meta.appendChild(badge);
         if ("speechSynthesis" in window) {
           const spk = document.createElement("button");
           spk.type = "button";
           spk.className = "listen-btn";
-          spk.textContent = "🔊 Listen";
+          spk.textContent = "Listen";
           spk.addEventListener("click", () => {
             window.speechSynthesis.cancel();
             const cleanSpeech = (data.answer || "").replace(/[*_`>#]/g, "").replace(/\[\d+\]/g, "");

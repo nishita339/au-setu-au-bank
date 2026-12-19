@@ -18,7 +18,7 @@
    - `hybrid_store.py` & `pg_redis_adapter.py`: Thread-safe `BM25` + `char_wb` TF-IDF cosine + RRF retrieval with optional `PostgreSQL pgvector + tsvector` & `Redis` adapters and 2-tier exact + semantic caching (`language`-isolated).
 3. **Layered Safety, 3-Way Router & Verification (`backend/safety/`, `backend/engine/`)**
    - `pii_scrubber.py`: Masks Aadhaar, PAN, card numbers, CVV, PIN, and OTPs **before** synthesis or audit logging.
-   - `guardrail.py`: `NotInject`-balanced injection detection + personal action / financial advice boundary detection (`abstain_escalate` -> **AU 0101 App**, **Video Banking 8 AM–8 PM**, **1800 1200 1200 / 1800 1200 1500**).
+   - `guardrail.py`: False-refusal-balanced injection detection + personal action / financial advice boundary detection (`abstain_escalate` -> **AU 0101 App**, **Video Banking 8 AM–8 PM**, **1800 1200 1200 / 1800 1200 1500**).
    - `conversational_composer.py` & `llm_adapter.py`: Entity-filtered natural Markdown synthesis in **English, Hindi, and Hinglish**, plus live `gemini`, `groq` (+ Whisper ASR), `openai`, and `bedrock` adapters with automatic deterministic fallback.
    - `verifier.py`: Deterministic verification gate confirming every number, `%` rate, and URL exists verbatim in retrieved parent sources.
 4. **Embeddable Widget, Search Portal & Admin Console (`widget/`, `demo/`, `backend/app.py`)**

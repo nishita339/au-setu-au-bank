@@ -104,20 +104,20 @@
     <div class="brand">
       <div class="logo-pill">AU</div>
       <div>
-        <div style="font-weight:700;font-size:17px;">AU-Setu • Multilingual Conversational Search</div>
-        <div style="font-size:11.5px;color:#f3e8ff;">Grounded strictly in au.bank.in • Zero Unverified Rates • Embeddable Shadow DOM Widget</div>
+        <div style="font-weight:700;font-size:17px;">AU-Setu • Website Search</div>
+        <div style="font-size:11.5px;color:#f3e8ff;">AU Small Finance Bank • Public Product &amp; Policy Assistant</div>
       </div>
     </div>
     <div class="nav-actions">
-      <button class="nav-btn" onclick="openProviderModal()">AI Engine: <span id="modeLabel">Checking...</span></button>
-      <a class="nav-btn primary" href="/admin">Admin &amp; Live Crawl Console</a>
+      <button class="nav-btn" onclick="openProviderModal()">Engine: <span id="modeLabel">Checking...</span></button>
+      <a class="nav-btn primary" href="/admin">Admin &amp; Crawl Console</a>
     </div>
   </nav>
 
   <section class="hero">
-    <h1>Ask AU Bank Anything — English, हिंदी या Hinglish</h1>
-    <p>Instant answers with clickable source links from live AU Bank product, interest rate, KYC, and schedule pages.</p>
-    <div id="livePill" style="display:inline-block;margin-bottom:12px;font-size:12px;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;border-radius:999px;padding:4px 12px;font-weight:600;">Connecting to live AU Bank index...</div>
+    <h1>Search AU Bank Products, Rates &amp; Policies</h1>
+    <p>Ask in English, Hindi, Hinglish, or regional languages. Every answer links to live au.bank.in pages.</p>
+    <div id="livePill" style="display:inline-block;margin-bottom:12px;font-size:12px;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;border-radius:999px;padding:4px 12px;font-weight:600;">Loading AU Bank index...</div>
     <br />
     <div class="lang-bar" id="langBar">
       <button class="lang-pill active" data-lang="auto">Auto Detect</button>
@@ -131,27 +131,27 @@
     </div>
     <form class="search-shell" id="heroForm">
       <input id="heroInp" type="text" placeholder="Try: 'Zenith+ aur LIT card fee?' or 'Senior citizen FD rate?' or 'बचत खाता ब्याज दर क्या है?'" autocomplete="off" />
-      <button type="button" class="btn-mic" id="heroClear" title="New Conversation">↺ Clear</button>
-      <button type="button" class="btn-mic" id="heroMic" title="Voice Input">🎙 Voice</button>
-      <button type="submit" class="btn-search">Ask AU-Setu</button>
+      <button type="button" class="btn-mic" id="heroClear" title="New Conversation">Reset</button>
+      <button type="button" class="btn-mic" id="heroMic" title="Voice Input">Voice</button>
+      <button type="submit" class="btn-search">Search</button>
     </form>
     <div class="quick-grid">
-      <button class="q-chip" onclick="askHero('Compare AU Zenith+ and LIT credit card cash advance fees')">💳 Zenith+ vs LIT Card Fees</button>
-      <button class="q-chip" onclick="askHero('What is the highest Fixed Deposit interest rate for senior citizens?')">🏦 Senior Citizen FD Rates</button>
-      <button class="q-chip" onclick="askHero('बचत खाता ब्याज दर क्या है?')">🇮🇳 बचत खाता ब्याज (हिंदी)</button>
-      <button class="q-chip" onclick="askHero('zero balnce savng khata kholne ke liye kya chahiye?')">💬 Zero Balance Khata (Hinglish)</button>
-      <button class="q-chip" onclick="askHero('બચત ખાતાનો વ્યાજ દર શું છે?')">🇮🇳 બચત વ્યાજ દર (ગુજરાતી)</button>
-      <button class="q-chip" onclick="askHero('बचत खाते व्याज दर काय आहे?')">🇮🇳 बचत व्याज दर (मराठी)</button>
-      <button class="q-chip" onclick="askHero('AU Bank branches in Kota or Jaipur')">📍 Branches in Kota / Jaipur</button>
-      <button class="q-chip" onclick="askHero('Mera credit card chori ho gaya hai abhi block kar do')">🛡 Card Loss Safety Escalation</button>
+      <button class="q-chip" onclick="askHero('Compare AU Zenith+ and LIT credit card cash advance fees')">Zenith+ vs LIT Card Fees</button>
+      <button class="q-chip" onclick="askHero('What is the highest Fixed Deposit interest rate for senior citizens?')">Senior Citizen FD Rates</button>
+      <button class="q-chip" onclick="askHero('बचत खाता ब्याज दर क्या है?')">बचत खाता ब्याज (हिंदी)</button>
+      <button class="q-chip" onclick="askHero('zero balnce savng khata kholne ke liye kya chahiye?')">Zero Balance Khata (Hinglish)</button>
+      <button class="q-chip" onclick="askHero('બચત ખાતાનો વ્યાજ દર શું છે?')">બચત વ્યાજ દર (ગુજરાતી)</button>
+      <button class="q-chip" onclick="askHero('बचत खाते व्याज दर काय आहे?')">बचत व्याज दर (मराठी)</button>
+      <button class="q-chip" onclick="askHero('AU Bank branches in Kota or Jaipur')">Branches in Kota / Jaipur</button>
+      <button class="q-chip" onclick="askHero('Mera credit card chori ho gaya hai abhi block kar do')">Lost Card Support</button>
     </div>
   </section>
 
   <main class="workspace">
     <div class="chat-box" id="chatBox">
       <div class="msg bot">
-        <p><strong>Namaste! Welcome to AU Small Finance Bank's AI Search Assistant.</strong></p>
-        <p>Type or speak a question above (or click any topic pill). Every fee, interest slab, and policy is checked against verified <code>au.bank.in</code> sources with clickable citations. You can also test the floating <strong>AU-Setu Search</strong> widget at the bottom-right.</p>
+        <p><strong>Welcome to AU Bank Information Search.</strong></p>
+        <p>Ask a question above or select a common topic. Responses cite verified <code>au.bank.in</code> product pages and charge schedules directly. You can also try the <strong>Search AU Bank</strong> floating widget at the bottom-right.</p>
       </div>
     </div>
   </main>
@@ -307,15 +307,15 @@
             esc.textContent = "Official Channels: " + doneData.escalation_options.map((e) => `${e.label} (${e.detail})`).join(" • ");
             bDiv.appendChild(esc);
           }
-          // Action Bar: Verified Faithfulness Badge, Copy, Helpful 👍, Report 👎, Listen
+          // Action Bar: Verified Faithfulness Badge, Copy, Helpful, Flag, Listen
           const actBar = document.createElement("div");
           actBar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center;font-size:11.5px;color:#64748b;";
           const fPct = Math.round(((doneData.faithfulness_score ?? 1.0)) * 100);
           const fBadge = document.createElement("span");
           fBadge.className = "faith-badge";
           fBadge.textContent = doneData.route === "grounded_answer"
-            ? `✓ ${fPct}% Grounded • ${doneData.language || "en"}`
-            : `🛡 ${doneData.route}`;
+            ? `Source verified (${fPct}%) • ${doneData.language || "en"}`
+            : `Support boundary • ${doneData.route}`;
           actBar.appendChild(fBadge);
 
           const copyBtn = document.createElement("button");
@@ -323,7 +323,7 @@
           copyBtn.textContent = "Copy";
           copyBtn.onclick = () => {
             navigator.clipboard?.writeText(doneData.answer || text);
-            copyBtn.textContent = "Copied ✓";
+            copyBtn.textContent = "Copied";
             setTimeout(() => { copyBtn.textContent = "Copy"; }, 1400);
           };
           actBar.appendChild(copyBtn);
@@ -331,7 +331,7 @@
           if ("speechSynthesis" in window && doneData.answer) {
             const spk = document.createElement("button");
             spk.className = "f-chip"; spk.style.background = "#f1f5f9"; spk.style.borderColor = "#cbd5e1"; spk.style.color = "#334155";
-            spk.textContent = "🔊 Listen";
+            spk.textContent = "Listen";
             spk.onclick = () => {
               window.speechSynthesis.cancel();
               const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
@@ -347,13 +347,13 @@
             const dnBtn = document.createElement("button");
             upBtn.className = "f-chip"; upBtn.style.background = "#f0fdf4"; upBtn.style.borderColor = "#bbf7d0"; upBtn.style.color = "#166534";
             dnBtn.className = "f-chip"; dnBtn.style.background = "#fef2f2"; dnBtn.style.borderColor = "#fecaca"; dnBtn.style.color = "#991b1b";
-            upBtn.textContent = "👍 Helpful";
-            dnBtn.textContent = "👎 Flag";
+            upBtn.textContent = "Helpful";
+            dnBtn.textContent = "Flag";
             const sendFb = async (helpful) => {
               await fetch("/v1/feedback", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({audit_id: doneData.audit_id, helpful}) });
               upBtn.disabled = true; dnBtn.disabled = true;
-              upBtn.textContent = helpful ? "Thanks! ✓" : "👍 Helpful";
-              dnBtn.textContent = helpful ? "👎 Flag" : "Reported ✓";
+              upBtn.textContent = helpful ? "Saved" : "Helpful";
+              dnBtn.textContent = helpful ? "Flag" : "Reported";
             };
             upBtn.onclick = () => sendFb(true);
             dnBtn.onclick = () => sendFb(false);
@@ -408,7 +408,7 @@
       r.lang = bcp[activeLang] || "en-IN";
       btn.classList.add("rec"); btn.textContent = "Listening...";
       r.onresult = (ev) => askHero(ev.results[0][0].transcript);
-      r.onend = () => { btn.classList.remove("rec"); btn.textContent = "🎙 Voice"; };
+      r.onend = () => { btn.classList.remove("rec"); btn.textContent = "Voice"; };
       r.start();
     });
 
@@ -421,9 +421,9 @@
           (await fetch("/v1/admin/status")).json(),
         ]);
         const prov = (h.llm_provider || "offline").toLowerCase();
-        document.getElementById("modeLabel").textContent = prov === "offline" ? "Verified Composer (Free)" : prov.toUpperCase();
+        document.getElementById("modeLabel").textContent = prov === "offline" ? "Standard (Local)" : prov.toUpperCase();
         document.getElementById("provSel").value = prov;
-        document.getElementById("livePill").textContent = `✓ ${s.active_chunk_count} verified AU Bank chunks indexed (${s.documents.length} sources • ${s.quarantined_docs.length} /old/ archived quarantined • PII Guardrail ON)`;
+        document.getElementById("livePill").textContent = `Live Index: ${s.active_chunk_count} sections across ${s.documents.length} sources (${s.quarantined_docs.length} archived schedules excluded)`;
       } catch (e) {}
     }
     function openProviderModal() { document.getElementById("provModal").classList.add("open"); }

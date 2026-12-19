@@ -49,7 +49,7 @@ def compute_sentence_citation_faithfulness(
     id_to_source_text: Dict[int, str],
 ) -> float:
     """
-    Score sentence-level citation faithfulness (Wallat et al., 2025 / ReClaim check):
+    Score sentence-level citation faithfulness:
     verify each cited sentence shares substantive evidence tokens or numeric anchors
     with its SPECIFIC cited source [cid], rather than post-rationalizing unrelated text.
     """

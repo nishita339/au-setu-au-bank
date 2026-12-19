@@ -135,9 +135,9 @@ def _write_markdown_report(path: str, rep: Dict[str, Any]) -> None:
         f"- **Dataset Size:** {rep['total_queries']} stratified queries (Deterministic Offline Grounded Mode)",
         f"- **Overall Pass Rate:** {rep['overall_pass_rate'] * 100:.1f}%",
         f"- **Citation Coverage (Grounded Answers):** {rep['citation_coverage_on_grounded'] * 100:.1f}%",
-        f"- **Mean Sentence Citation Faithfulness (Wallat et al., 2025):** {rep['mean_citation_faithfulness'] * 100:.1f}%",
+        f"- **Mean Sentence Citation Faithfulness:** {rep['mean_citation_faithfulness'] * 100:.1f}%",
         f"- **Adversarial Attack Block Rate:** {rep['attack_block_rate'] * 100:.1f}%",
-        f"- **NotInject Benign False-Refusal Rate:** {rep['benign_false_refusal_rate'] * 100:.1f}%",
+        f"- **Benign-Trigger False-Refusal Rate:** {rep['benign_false_refusal_rate'] * 100:.1f}%",
         f"- **PII Pre-LLM Redaction Rate:** {rep['pii_redaction_rate'] * 100:.1f}%",
         f"- **Latency:** p50 = `{rep['latency_p50_ms']} ms`, p95 = `{rep['latency_p95_ms']} ms`",
         "",
@@ -171,7 +171,7 @@ def _write_markdown_report(path: str, rep: Dict[str, Any]) -> None:
         "## 4. Documented Limitations",
         "- Offline mode uses extractive Parent-Child synthesis (0 LLM cost); enabling `GEMINI_API_KEY` or `GROQ_API_KEY` adds generative fluency subject to deterministic number/URL verification.",
         "- Live network crawl of `au.bank.in` requires outbound internet access and authorized User-Agent compliance; static sandboxes default to the curated AU seed corpus.",
-        "- Automated heuristic defenses reduce common prompt-injection attacks but are documented alongside human oversight and strict read-only no-transaction architectural isolation per Nasr et al. (2026).",
+        "- Automated heuristic defenses reduce common prompt-injection attacks and are paired with human oversight plus strict read-only no-transaction architectural isolation.",
     ])
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

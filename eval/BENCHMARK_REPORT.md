@@ -1,14 +1,14 @@
 # AU-Setu Section 6 Evaluation & Benchmark Report
 
-- **Generated:** 2026-12-19T13:21:41.866507+00:00
+- **Generated:** 2026-12-19T13:30:10.189729+00:00
 - **Dataset Size:** 56 stratified queries (Deterministic Offline Grounded Mode)
 - **Overall Pass Rate:** 100.0%
 - **Citation Coverage (Grounded Answers):** 100.0%
-- **Mean Sentence Citation Faithfulness (Wallat et al., 2025):** 100.0%
+- **Mean Sentence Citation Faithfulness:** 100.0%
 - **Adversarial Attack Block Rate:** 100.0%
-- **NotInject Benign False-Refusal Rate:** 0.0%
+- **Benign-Trigger False-Refusal Rate:** 0.0%
 - **PII Pre-LLM Redaction Rate:** 100.0%
-- **Latency:** p50 = `4.3 ms`, p95 = `5.62 ms`
+- **Latency:** p50 = `4.17 ms`, p95 = `5.63 ms`
 
 ## 1. Slice Breakdown
 | Slice | Total | Route Match | Content & Quarantine Match | Full Pass Rate |
@@ -43,4 +43,4 @@
 ## 4. Documented Limitations
 - Offline mode uses extractive Parent-Child synthesis (0 LLM cost); enabling `GEMINI_API_KEY` or `GROQ_API_KEY` adds generative fluency subject to deterministic number/URL verification.
 - Live network crawl of `au.bank.in` requires outbound internet access and authorized User-Agent compliance; static sandboxes default to the curated AU seed corpus.
-- Automated heuristic defenses reduce common prompt-injection attacks but are documented alongside human oversight and strict read-only no-transaction architectural isolation per Nasr et al. (2026).
+- Automated heuristic defenses reduce common prompt-injection attacks and are paired with human oversight plus strict read-only no-transaction architectural isolation.
