@@ -29,8 +29,8 @@ _load_dotenv_if_present()
 @dataclass(frozen=True)
 class Settings:
     app_env: str = os.getenv("APP_ENV", "development")
-    host: str = os.getenv("AU_SETU_HOST", "127.0.0.1")
-    port: int = int(os.getenv("AU_SETU_PORT", "8000"))
+    host: str = os.getenv("AU_SETU_HOST", "0.0.0.0" if os.getenv("PORT") else "127.0.0.1")
+    port: int = int(os.getenv("AU_SETU_PORT") or os.getenv("PORT") or "8000")
     db_path: str = os.getenv(
         "DB_PATH",
         os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "au_setu.db"),

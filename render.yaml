@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: au-setu-search
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m backend.app
+    healthCheckPath: /v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: AU_SETU_HOST
+        value: 0.0.0.0
+      - key: LLM_PROVIDER
+        value: offline
+      - key: ENABLE_SCHEDULER
+        value: "true"
+      - key: CRAWL_REFRESH_HOURS
+        value: "24"
