@@ -4,6 +4,7 @@ import hashlib
 import time
 import uuid
 from datetime import datetime, timezone
+import re
 from typing import Any, Dict, List, Optional
 
 from backend.config import settings
@@ -67,6 +68,45 @@ class AUAssistantPipeline:
         reply_lang = pref if pref in supported_langs else detected_lang
         cache_text = f"{reply_lang}::{norm_query}"
 
+        # Fast-path conversational greetings & capability queries
+        q_clean = re.sub(r"[^a-zA-Z\u0900-\u0DFF\s]", "", scrubbed_query).strip().lower()
+        greetings = {
+            "hi", "hii", "hlo", "hello", "hey", "namaste", "namaskar", "नमस्ते",
+            "good morning", "good afternoon", "good evening", "who are you",
+            "what can you do", "help", "kya kar sakte ho", "kaise ho", "hi there",
+        }
+        if q_clean in greetings:
+            if reply_lang == "hi":
+                g_ans = (
+                    "नमस्ते! मैं **AU-Setu** हूँ — AU स्मॉल फाइनेंस बैंक की आधिकारिक वेबसाइट जानकारी के लिए आपका सहायक।\n\n"
+                    "आप मुझसे **बचत व चालू खाता (Savings/Current), FD व RD ब्याज दरें, क्रेडिट व डेबिट कार्ड शुल्क, होम/पर्सनल/गोल्ड लोन, UPI/NEFT/RTGS, Video KYC और शाखाओं** के बारे में पूछ सकते हैं।"
+                )
+            elif reply_lang == "hinglish":
+                g_ans = (
+                    "Namaste! Main **AU-Setu** hoon — AU Small Finance Bank ki official website jankari ke liye aapka assistant.\n\n"
+                    "Aap mujhse **Savings/Current Account, FD/RD interest rates, Credit & Debit Card fees, Home/Personal/Gold Loan, UPI/NEFT/RTGS, Video KYC ya Branches** ke baare mein pooch sakte hain."
+                )
+            else:
+                g_ans = (
+                    "Hello! I'm **AU-Setu**, your assistant for AU Small Finance Bank's public website (`au.bank.in`).\n\n"
+                    "You can ask me about **Savings & Current Accounts, FD & RD interest rates, Credit & Debit Card charges, Home/Personal/Car/Gold Loans, UPI/NEFT/RTGS, Video KYC, Lockers, or AU Bank Branches**."
+                )
+            latency = round((time.perf_counter() - t0) * 1000.0, 2)
+            resp = ChatResponse(
+                answer=g_ans,
+                route="grounded_answer",
+                language=reply_lang,
+                follow_ups=suggest_follow_ups("savings fixed deposit credit card", reply_lang),
+                pii_redacted=pii_redacted,
+                latency_ms=latency,
+                estimated_cost_inr=0.0,
+                faithfulness_score=1.0,
+                audit_id=audit_id,
+                model_version=cfg["version_id"],
+            )
+            self._record_audit(audit_id, now, scrubbed_query, norm_query, resp)
+            return resp
+
         # Step 4: 2-Tier Cache Lookup (only for single-turn public queries without PII)
         cache_key = hashlib.sha256(cache_text.encode()).hexdigest()
         if not history and not pii_redacted and guard.intent_boundary == "public_info":
@@ -93,7 +133,9 @@ class AUAssistantPipeline:
         # Branch Locator SQL Check (kept separate from policy vector index)
         if any(w in norm_query.lower() for w in ("branch", "atm", "locate", "jaipur", "kota")):
             branches = self.store.lookup_branches(norm_query)
-            if branches and guard.intent_boundary == "public_info" and "account" not in norm_query.lower():
+            if branches and guard.intent_boundary == "public_info" and not any(
+                w in norm_query.lower() for w in ("account", "withdrawal", "limit", "fee", "charge", "debit")
+            ):
                 lines = [f"- {b['details']} [1]" for b in branches[:3]]
                 if reply_lang == "hinglish":
                     b_hdr = "AU Bank ki nazdeeki branches aur ATMs (verified locator):"

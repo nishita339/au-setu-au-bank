@@ -375,6 +375,7 @@ class HybridKnowledgeStore:
         dense_rank = {idx: r + 1 for r, idx in enumerate(dense_order)}
 
         q_tok_set = set(q_toks)
+        q_meaningful = {t for t in q_tok_set if len(t) > 2 and t not in {"what", "how", "when", "which", "does", "for", "the", "and", "with", "bank", "small", "finance"}}
         max_bm25 = max(bm25_scores) if max(bm25_scores) > 0 else 1.0
         fused = []
         for idx, ch in enumerate(self._active_chunks):
@@ -384,14 +385,17 @@ class HybridKnowledgeStore:
                 + 1.0 / (60 + dense_rank[idx])
             )
             ch_toks = set(_tokenize(ch["text"]))
+            title_toks = set(_tokenize(ch.get("title", "")))
             overlap_ratio = len(q_tok_set & ch_toks) / max(1, len(q_tok_set))
+            title_ratio = len(q_meaningful & title_toks) / max(1, len(q_meaningful)) if q_meaningful else 0.0
             is_structured = 1.0 if (";" in ch["text"] and ":" in ch["text"]) else 0.0
             rerank_score = (
-                0.42 * (rrf * 20.0)
-                + 0.25 * max(0.0, float(dense_scores[idx]))
-                + 0.18 * (bm25_scores[idx] / max_bm25)
+                0.38 * (rrf * 20.0)
+                + 0.22 * max(0.0, float(dense_scores[idx]))
+                + 0.16 * (bm25_scores[idx] / max_bm25)
                 + 0.10 * overlap_ratio
-                + 0.05 * is_structured
+                + 0.10 * title_ratio
+                + 0.04 * is_structured
             )
             fused.append({
                 "chunk": ch,
@@ -494,7 +498,7 @@ class HybridKnowledgeStore:
             doc_id = item["doc_id"]
             content_hash = item["content_hash"]
             existing = cur.execute(
-                "SELECT doc_id, content_hash, status FROM documents WHERE doc_id=? OR canonical_url=?",
+                "SELECT doc_id, content_hash, status FROM documents WHERE doc_id=? OR (canonical_url=? AND doc_id NOT LIKE '%_2026')",
                 (doc_id, item["canonical_url"]),
             ).fetchone()
 

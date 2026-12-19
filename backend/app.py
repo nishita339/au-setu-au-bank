@@ -96,6 +96,14 @@ class AUSetuAppService:
 
     def start_scheduler(self) -> None:
         if settings.enable_scheduler and self._scheduler_timer is None:
+            # Warm live pages asynchronously shortly after boot if only seed docs exist
+            if self.store._count_docs() <= 15:
+                warmup = threading.Timer(
+                    8.0,
+                    lambda: self.run_crawl({"mode": "live_sitemap", "fetch": True, "max_urls": 30}),
+                )
+                warmup.daemon = True
+                warmup.start()
             self._schedule_next_crawl()
 
     def _schedule_next_crawl(self) -> None:
@@ -137,13 +145,22 @@ class AUSetuAppService:
 
         seed_res = self.store.ingest_seed_corpus()
         if mode == "live_sitemap":
+            from backend.ingestion.live_sync import PRIORITY_AU_BANK_URLS
+
             base_url = str(body.get("base_url", "https://www.au.bank.in"))
             max_urls = int(body.get("max_urls", 25))
             live = self.crawler.discover_sitemap_urls(base_url=base_url, max_urls=max_urls)
             seed_res["live_sitemap_probe"] = live
-            if body.get("fetch", False) and live.get("urls"):
+            seen = set()
+            merged_urls = []
+            for item in PRIORITY_AU_BANK_URLS + [x["url"] if isinstance(x, dict) else x for x in live.get("urls", [])]:
+                if item not in seen:
+                    seen.add(item)
+                    merged_urls.append(item)
+            merged_urls = merged_urls[:max_urls]
+            if body.get("fetch", False) and merged_urls:
                 fetched = self.crawler.fetch_and_parse_urls(
-                    live["urls"],
+                    merged_urls,
                     known_metadata=self.store.get_known_crawl_metadata(),
                     max_fetch=max_urls,
                 )

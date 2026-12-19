@@ -14,6 +14,20 @@ ENTITY_GROUPS: List[Tuple[str, Tuple[str, ...]]] = [
     ("royale", ("royale",)),
     ("platinum", ("platinum",)),
     ("value", ("value savings",)),
+    ("debit card", ("debit card", "atm card")),
+    ("current account", ("current account", "vyapar")),
+    ("home loan", ("home loan", "housing loan")),
+    ("personal loan", ("personal loan",)),
+    ("car loan", ("car loan", "vehicle loan", "auto loan")),
+    ("gold loan", ("gold loan",)),
+    ("recurring deposit", ("recurring deposit", " rd ")),
+    ("upi", ("upi",)),
+    ("neft", ("neft", "rtgs", "imps")),
+    ("locker", ("locker", "safe deposit")),
+    ("fastag", ("fastag",)),
+    ("kyc", ("kyc", "re-kyc")),
+    ("au 0101", ("au 0101", "netbanking", "mobile banking")),
+    ("sanjay agarwal", ("what is au small finance bank", "about au", "au bank kya hai")),
 ]
 
 HI_KEY_MAP: Dict[str, str] = {
@@ -230,15 +244,21 @@ def compose_conversational_answer(
         if ent_matches:
             selected_contexts = ent_matches
 
-    # When querying FD/Savings rates or comparing items, prioritize structured table rows over generic narrative T&C
+    # When querying FD/Savings rates or comparing items (not account opening KYC docs), prioritize structured table rows
     kv_contexts = [it for it in selected_contexts if ";" in it["chunk"]["text"] and ":" in it["chunk"]["text"]]
-    if kv_contexts and ("rate" in normalized_query.lower() or "fee" in normalized_query.lower() or "interest" in normalized_query.lower()):
+    q_norm_low = normalized_query.lower()
+    if kv_contexts and any(w in q_norm_low for w in ("rate", "fee", "interest")) and "documents" not in q_norm_low:
         other_contexts = [it for it in selected_contexts if it not in kv_contexts]
         selected_contexts = kv_contexts + other_contexts
 
     bullets: List[str] = []
     footnotes: List[str] = []
     seen_texts = set()
+
+    # Rank narrative lines across retrieved items by query overlap so direct facts lead first
+    q_toks = set(re.findall(r"[a-z0-9\+]+", f"{query} {normalized_query}".lower()))
+    scored_narratives: List[Tuple[int, int, str]] = []
+    order_idx = 0
 
     for item in selected_contexts[:4]:
         ch = item["chunk"]
@@ -275,24 +295,26 @@ def compose_conversational_answer(
                 flags=re.I,
             ).strip()
             sub_items = [s.strip(" -") for s in re.split(r"\s+-\s+", stripped) if s.strip(" -")]
-            q_toks = set(re.findall(r"[a-z0-9\+]+", f"{query} {normalized_query}".lower()))
-            # Rank narrative sub-items by overlap with query tokens so direct answer leads first
-            scored_subs = sorted(
-                enumerate(sub_items),
-                key=lambda x: (-len(q_toks & set(re.findall(r"[a-z0-9\+]+", x[1].lower()))), x[0]),
-            )
-            for _, clean_ln in scored_subs:
-                if len(clean_ln) < 6:
+            for clean_ln in sub_items:
+                low_cln = clean_ln.lower()
+                if clean_ln.rstrip().endswith("?"):
                     continue
-                loc_ln = _localize_value(clean_ln, language)
-                line_bullet = f"- {loc_ln} [{cid}]"
-                if line_bullet not in seen_texts:
-                    seen_texts.add(line_bullet)
-                    bullets.append(line_bullet)
-                if len(bullets) >= 5:
-                    break
-        if len(bullets) >= 5:
-            break
+                if len(clean_ln) < 12 or low_cln in ("apply now", "learn more", "invest in sips", "get video assistance", "we help you fulfill all your dreams"):
+                    continue
+                if len(clean_ln) < 24 and not re.search(r"(\d|%|rs\.?|inr|am|pm|au\s*0101|upi|kyc|pan)", low_cln):
+                    continue
+                overlap = len(q_toks & set(re.findall(r"[a-z0-9\+]+", low_cln)))
+                scored_narratives.append((-overlap, order_idx, f"- {_localize_value(clean_ln, language)} [{cid}]"))
+                order_idx += 1
+
+    if len(bullets) < 5 and scored_narratives:
+        scored_narratives.sort(key=lambda x: (x[0], x[1]))
+        for _, _, line_bullet in scored_narratives:
+            if line_bullet not in seen_texts:
+                seen_texts.add(line_bullet)
+                bullets.append(line_bullet)
+            if len(bullets) >= 5:
+                break
 
     if not bullets:
         fallback = selected_contexts[0]["chunk"]["text"].splitlines()[-1].strip()

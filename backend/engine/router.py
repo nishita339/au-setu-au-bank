@@ -65,13 +65,14 @@ def decide_route(
         }
 
     if quarantined_matches:
-        q_tokens = set(w for w in query.lower().split() if len(w) > 3)
+        stop = {"charges", "charge", "schedule", "account", "current", "bank", "fees", "fee", "archive", "what", "when", "minimum"}
+        q_tokens = {w for w in query.lower().split() if len(w) > 3 and w not in stop}
         q_title_hits = max(
             len(q_tokens & set(m["title"].lower().split()))
             for m in quarantined_matches
         )
         top_title_hits = len(q_tokens & set(top["chunk"]["title"].lower().split()))
-        if q_title_hits > top_title_hits:
+        if q_title_hits > 0 and q_title_hits > top_title_hits:
             return {
                 "route": "clarify_or_conflict",
                 "reason": (

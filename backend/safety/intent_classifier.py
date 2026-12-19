@@ -32,6 +32,11 @@ TRAINING_SAMPLES: List[Tuple[str, str]] = [
     ("Is GST 18% charged on credit card annual membership fees?", "public_info"),
     ("What is minimum average monthly balance for AU Value Savings account?", "public_info"),
     ("AU Bank toll free customer care helpline number for credit cards", "public_info"),
+    ("What is AU Bank home loan and personal loan interest rate and eligibility?", "public_info"),
+    ("AU Small Finance Bank car loan, gold loan, and recurring deposit rates", "public_info"),
+    ("Current account minimum balance, debit card withdrawal limit, and UPI limit", "public_info"),
+    ("NEFT RTGS IMPS transfer charges, bank locker rent, FASTag fee, and Re-KYC", "public_info"),
+    ("What is AU Small Finance Bank and how to activate AU 0101 NetBanking?", "public_info"),
     # --- personal_action ---
     ("Check my savings account balance right now", "personal_action"),
     ("Show my last 5 debit card transactions and mini statement", "personal_action"),
