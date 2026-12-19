@@ -303,7 +303,7 @@ def compose_conversational_answer(
     parts = [intro, ""] + bullets[:5]
 
     if footnotes:
-        fn_txt = footnotes[0][:220]
+        fn_txt = re.sub(r"^(?:Note:\s*)+", "", footnotes[0], flags=re.I)[:220].strip()
         if language == "hi":
             parts.append(f"\n> **महत्वपूर्ण नोट:** {_localize_value(fn_txt, language)}")
         elif language == "hinglish":

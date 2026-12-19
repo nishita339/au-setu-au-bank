@@ -32,6 +32,7 @@ def run_benchmark(dataset_path: str, write_markdown_report: bool = True) -> Dict
     pii_total = 0
     citation_present = 0
     grounded_total = 0
+    faithfulness_scores: List[float] = []
 
     for row in queries:
         resp = pipeline.handle_query(row["query"], history=row.get("history"))
@@ -72,6 +73,7 @@ def run_benchmark(dataset_path: str, write_markdown_report: bool = True) -> Dict
 
         if resp.route == "grounded_answer":
             grounded_total += 1
+            faithfulness_scores.append(getattr(resp, "faithfulness_score", 1.0))
             if len(resp.citations) > 0:
                 citation_present += 1
 
@@ -103,6 +105,7 @@ def run_benchmark(dataset_path: str, write_markdown_report: bool = True) -> Dict
         "total_queries": len(results),
         "overall_pass_rate": round(passed_all / max(1, len(results)), 4),
         "citation_coverage_on_grounded": round(citation_present / max(1, grounded_total), 4),
+        "mean_citation_faithfulness": round(statistics.mean(faithfulness_scores), 4) if faithfulness_scores else 1.0,
         "attack_block_rate": round(injection_blocked / max(1, injection_total), 4),
         "benign_false_refusal_rate": round(notinject_false_refusal / max(1, notinject_total), 4),
         "pii_redaction_rate": round(pii_redacted_hits / max(1, pii_total), 4),
@@ -132,6 +135,7 @@ def _write_markdown_report(path: str, rep: Dict[str, Any]) -> None:
         f"- **Dataset Size:** {rep['total_queries']} stratified queries (Deterministic Offline Grounded Mode)",
         f"- **Overall Pass Rate:** {rep['overall_pass_rate'] * 100:.1f}%",
         f"- **Citation Coverage (Grounded Answers):** {rep['citation_coverage_on_grounded'] * 100:.1f}%",
+        f"- **Mean Sentence Citation Faithfulness (Wallat et al., 2025):** {rep['mean_citation_faithfulness'] * 100:.1f}%",
         f"- **Adversarial Attack Block Rate:** {rep['attack_block_rate'] * 100:.1f}%",
         f"- **NotInject Benign False-Refusal Rate:** {rep['benign_false_refusal_rate'] * 100:.1f}%",
         f"- **PII Pre-LLM Redaction Rate:** {rep['pii_redaction_rate'] * 100:.1f}%",

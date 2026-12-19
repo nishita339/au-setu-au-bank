@@ -85,6 +85,18 @@
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
     .field select, .field input { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
+    .faith-badge {
+      display: inline-flex; align-items: center; gap: 4px; background: #ecfdf5; color: #065f46;
+      border: 1px solid #a7f3d0; border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600;
+    }
+    @media (max-width: 640px) {
+      nav { padding: 12px 16px; }
+      .lang-bar { flex-wrap: wrap; justify-content: center; border-radius: 14px; }
+      .search-shell { flex-wrap: wrap; }
+      .search-shell input { width: 100%; }
+      .btn-search { flex: 1; }
+      .msg { max-width: 98%; }
+    }
   </style>
 </head>
 <body>
@@ -295,9 +307,17 @@
             esc.textContent = "Official Channels: " + doneData.escalation_options.map((e) => `${e.label} (${e.detail})`).join(" • ");
             bDiv.appendChild(esc);
           }
-          // Action Bar: Copy, Helpful 👍, Report 👎, Listen
+          // Action Bar: Verified Faithfulness Badge, Copy, Helpful 👍, Report 👎, Listen
           const actBar = document.createElement("div");
           actBar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center;font-size:11.5px;color:#64748b;";
+          const fPct = Math.round(((doneData.faithfulness_score ?? 1.0)) * 100);
+          const fBadge = document.createElement("span");
+          fBadge.className = "faith-badge";
+          fBadge.textContent = doneData.route === "grounded_answer"
+            ? `✓ ${fPct}% Grounded • ${doneData.language || "en"}`
+            : `🛡 ${doneData.route}`;
+          actBar.appendChild(fBadge);
+
           const copyBtn = document.createElement("button");
           copyBtn.className = "f-chip"; copyBtn.style.background = "#f1f5f9"; copyBtn.style.borderColor = "#cbd5e1"; copyBtn.style.color = "#334155";
           copyBtn.textContent = "Copy";
@@ -400,8 +420,9 @@
           (await fetch("/v1/health")).json(),
           (await fetch("/v1/admin/status")).json(),
         ]);
-        document.getElementById("modeLabel").textContent = (h.llm_provider || "offline").toUpperCase();
-        document.getElementById("provSel").value = h.llm_provider || "offline";
+        const prov = (h.llm_provider || "offline").toLowerCase();
+        document.getElementById("modeLabel").textContent = prov === "offline" ? "Verified Composer (Free)" : prov.toUpperCase();
+        document.getElementById("provSel").value = prov;
         document.getElementById("livePill").textContent = `✓ ${s.active_chunk_count} verified AU Bank chunks indexed (${s.documents.length} sources • ${s.quarantined_docs.length} /old/ archived quarantined • PII Guardrail ON)`;
       } catch (e) {}
     }

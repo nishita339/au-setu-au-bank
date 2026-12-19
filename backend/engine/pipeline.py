@@ -15,7 +15,7 @@ from backend.retrieval.hybrid_store import HybridKnowledgeStore
 from backend.retrieval.normalizer import normalize_query_for_retrieval
 from backend.safety.guardrail import evaluate_guardrails
 from backend.safety.pii_scrubber import scrub_pii
-from backend.safety.verifier import verify_answer_grounding
+from backend.safety.verifier import compute_sentence_citation_faithfulness, verify_answer_grounding
 
 
 class AUAssistantPipeline:
@@ -173,12 +173,23 @@ class AUAssistantPipeline:
 
         if not verified:
             # Automatic deterministic fallback if LLM invented any figure or URL
-            safe_lines = [f"• {r['chunk']['text'].splitlines()[-1]} [1]" for r in results[:2]]
+            safe_lines = [f"- {r['chunk']['text'].splitlines()[-1]} [1]" for r in results[:2]]
             draft = (
                 "Verified excerpts from AU Bank's approved website (unverified figures suppressed):\n"
                 + "\n".join(safe_lines)
             )
             cost_inr = round(cost_inr, 5)
+
+        url_to_parent: Dict[str, List[str]] = {}
+        for r in results:
+            u = r["chunk"]["url"]
+            ptxt = (r.get("parent") or {}).get("full_text", r["chunk"]["text"])
+            url_to_parent.setdefault(u, []).append(ptxt)
+        id_to_source_text = {
+            c.id: "\n".join(url_to_parent.get(c.url, [c.snippet]))
+            for c in citations
+        }
+        faithfulness = compute_sentence_citation_faithfulness(draft, id_to_source_text)
 
         if pii_redacted:
             draft = f"[Notice: Sensitive digits ({', '.join(found_pii)}) were redacted before processing.]\n\n" + draft
@@ -194,6 +205,7 @@ class AUAssistantPipeline:
             pii_redacted=pii_redacted,
             latency_ms=latency,
             estimated_cost_inr=cost_inr,
+            faithfulness_score=faithfulness,
             audit_id=audit_id,
             model_version=cfg["version_id"],
         )

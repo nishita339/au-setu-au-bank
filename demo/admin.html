@@ -5,10 +5,12 @@
   <title>AU-Setu Admin Control &amp; Audit Console</title>
   <style>
     body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f8fafc; color: #0f172a; }
-    header { background: #0f172a; color: #fff; padding: 16px 32px; border-bottom: 4px solid #e2501a; display: flex; justify-content: space-between; align-items: center; }
+    header { background: #0f172a; color: #fff; padding: 16px 32px; border-bottom: 4px solid #e2501a; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     .wrap { max-width: 1120px; margin: 24px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 18px; }
     .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-    .stat, .panel { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; }
+    .stat, .panel { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; overflow-x: auto; }
+    @media (max-width: 760px) { .row { grid-template-columns: repeat(2, 1fr); } header { padding: 14px 16px; } }
+    @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
     .stat h4 { margin: 0 0 6px 0; font-size: 12px; color: #64748b; text-transform: uppercase; }
     .stat .val { font-size: 22px; font-weight: 700; color: #521e63; }
     button { background: #521e63; color: #fff; border: none; border-radius: 6px; padding: 9px 14px; font-weight: 600; cursor: pointer; margin-right: 8px; }

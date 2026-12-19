@@ -65,6 +65,7 @@ class ChatResponse:
     cache_hit: str = "none"  # "none" | "exact_faq" | "semantic"
     latency_ms: float = 0.0
     estimated_cost_inr: float = 0.0
+    faithfulness_score: float = 1.0
     audit_id: str = ""
     model_version: str = "au-setu-v1"
 

@@ -100,6 +100,7 @@ Note: 18% GST extra."""
         pipeline = AUAssistantPipeline(self.store)
         res = pipeline.handle_query("Zenith+ aur LIT card mein cash withdrawal fee kitna hai?")
         self.assertEqual(res.route, "grounded_answer")
+        self.assertEqual(res.faithfulness_score, 1.0)
         self.assertTrue(len(res.citations) >= 1)
         self.assertIn("Schedule-of-Charges-CC.pdf", res.citations[0].url)
 

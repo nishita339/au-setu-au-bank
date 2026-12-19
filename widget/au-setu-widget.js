@@ -459,7 +459,9 @@
         const langNames = { hi: "हिंदी", mr: "मराठी", gu: "ગુજરાતી", ta: "தமிழ்", bn: "বাংলা", hinglish: "Hinglish", en: "English" };
         const bcp = { hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", ta: "ta-IN", bn: "bn-IN" };
         const langLabel = langNames[data.language] || "English";
-        badge.textContent = `✓ Verified • ${langLabel}${data.cache_hit && data.cache_hit !== "none" ? " • Instant" : ""}`;
+        const fPct = Math.round(((data.faithfulness_score ?? 1.0)) * 100);
+        const faithText = data.route === "grounded_answer" ? `${fPct}% Grounded` : data.route;
+        badge.textContent = `✓ ${faithText} • ${langLabel}${data.cache_hit && data.cache_hit !== "none" ? " • Instant" : ""}`;
         meta.appendChild(badge);
         if ("speechSynthesis" in window) {
           const spk = document.createElement("button");
