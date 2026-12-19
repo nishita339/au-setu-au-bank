@@ -87,11 +87,13 @@ class SupervisedIntentClassifier:
             ]
         )
         mlp_dl = MLPClassifier(
-            hidden_layer_sizes=(64, 32),
+            hidden_layer_sizes=(32, 16),
             activation="relu",
             solver="adam",
+            learning_rate_init=0.005,
             alpha=1e-3,
             max_iter=200,
+            tol=1e-3,
             random_state=42,
         )
         lr = LogisticRegression(

@@ -749,7 +749,7 @@ class HybridKnowledgeStore:
                 "orchestration": "LangGraph StateGraph + LangChain @tool Workflow",
                 "retrieval": "BM25 + Char-Subword TF-IDF + SVD-LSI Dense Embeddings (RRF + Cross-Feature Reranker)",
                 "dense_embedding_dim": int(self._dense_embeddings.shape[1]) if self._dense_embeddings is not None else 0,
-                "safety_classifier": "Deep Learning MLP (64-32 ReLU) + LogisticRegression Soft-Voting Ensemble",
+                "safety_classifier": "Deep Learning MLP (32-16 ReLU) + LogisticRegression Soft-Voting Ensemble",
                 "citation_verifier": "Deterministic Numeric/URL Gate + Sentence-Level Attribution Check",
             },
         }

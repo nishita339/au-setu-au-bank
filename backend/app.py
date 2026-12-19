@@ -98,11 +98,11 @@ class AUSetuAppService:
 
     def start_scheduler(self) -> None:
         if settings.enable_scheduler and self._scheduler_timer is None:
-            # Warm live pages asynchronously shortly after boot if only seed docs exist
+            # Delay live crawl warmup slightly so first user request right after cold boot stays fast
             if self.store._count_docs() <= 15:
                 warmup = threading.Timer(
-                    8.0,
-                    lambda: self.run_crawl({"mode": "live_sitemap", "fetch": True, "max_urls": 30}),
+                    25.0,
+                    lambda: self.run_crawl({"mode": "live_sitemap", "fetch": True, "max_urls": 20, "skip_reseed": True}),
                 )
                 warmup.daemon = True
                 warmup.start()
@@ -145,7 +145,7 @@ class AUSetuAppService:
             upsert_res = self.store.upsert_crawled_documents(fetched["documents"], errors=fetched["errors"])
             return {"mode": mode, "fetch": fetched, "upsert": upsert_res}
 
-        seed_res = self.store.ingest_seed_corpus()
+        seed_res: Dict[str, Any] = {"skipped_reseed": True} if body.get("skip_reseed") else self.store.ingest_seed_corpus()
         if mode == "live_sitemap":
             from backend.ingestion.live_sync import PRIORITY_AU_BANK_URLS
 
